@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>簡冊 電子書閱讀器</title>
+<meta name="claude:search" content="簡冊是一個在瀏覽器中使用的電子書閱讀器。可匯入 EPUB、TXT、DOCX、DOC、PPTX、PPT、PDF 檔，以分頁方式閱讀，支援點擊、滑動與鍵盤翻頁，並可調整字型、字級、行距、邊距與四種主題，也有目錄、書籤、閱讀進度記憶、省電模式，仿圖書館雜誌架的書架、語音朗讀（可選語音、語調與語速）與背景音樂。介面為紙張質感，手機為單欄、寬螢幕為雙欄，類似常見的電子書閱讀軟體。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+  --bg:#F5F6F4;--ink:#1F2528;--sub:#687278;--acc:#2C4A8A;--panel:#FFFFFF;--line:#D8DCDA;
+  --fs:19px;--lh:1.9;--mx:28px;
+  --ff:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;
+  --ui:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+:root[data-theme="sepia"]{--bg:#E9DFC9;--ink:#3A2E1F;--sub:#7C6B53;--acc:#8A4B1F;--panel:#F1E9D6;--line:#D2C5A8}
+:root[data-theme="green"]{--bg:#D5E5D3;--ink:#1F3024;--sub:#587060;--acc:#276040;--panel:#E3EFE1;--line:#B5CCB4}
+:root[data-theme="night"]{color-scheme:dark;--bg:#14171A;--ink:#C6CBCE;--sub:#7F888E;--acc:#8FB0FF;--panel:#1E2226;--line:#2C3338}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);overflow:hidden;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;display:flex;padding:0 var(--mx)}
+#wrap{width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0}
+.run{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--sub);white-space:nowrap}
+.run span{overflow:hidden;text-overflow:ellipsis}
+#vp{flex:1;min-height:0;overflow:hidden;position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#flow{position:relative;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);column-fill:auto;text-align:justify;line-break:strict;overflow-wrap:break-word;transition:transform .24s ease;will-change:transform}
+#flow p{margin:0 0 .5em;text-indent:2em}
+#flow h1,#flow h2,#flow h3{text-indent:0;text-align:left;line-height:1.4;margin:0 0 1em;break-after:avoid}
+#flow h1{font-size:1.5em}#flow h2{font-size:1.32em}#flow h3{font-size:1.15em}
+#flow .ch{break-before:column}
+#flow .ch:first-child{break-before:auto}
+#flow img{display:block;max-width:100%;max-height:100%;margin:.5em auto;object-fit:contain;break-inside:avoid}
+#flow a{color:var(--acc)}
+.bar{position:absolute;left:0;right:0;z-index:5;display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--panel);transition:transform .22s ease}
+.top{top:0;border-bottom:1px solid var(--line)}
+.top.hide{transform:translateY(-105%)}
+.bot{bottom:0;border-top:1px solid var(--line);gap:10px;padding:8px 14px}
+.bot.hide{transform:translateY(105%)}
+.ttl{flex:1;min-width:0;text-align:center;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+.ib{width:44px;height:44px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:10px;color:var(--ink)}
+.ib:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ib.on svg{fill:var(--acc);stroke:var(--acc)}
+.ib.txt{font-size:16px;font-weight:500}
+#pg{font-size:12px;color:var(--sub);min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;accent-color:var(--acc);height:28px}
+#scrim{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .22s}
+#scrim.on{opacity:1;pointer-events:auto}
+.pnl{position:fixed;z-index:20;background:var(--panel);color:var(--ink);visibility:hidden;transition:transform .26s ease,visibility 0s .26s;display:flex;flex-direction:column}
+.pnl.open{visibility:visible;transition:transform .26s ease,visibility 0s}
+#drawer{top:0;bottom:0;left:0;width:min(88vw,360px);transform:translateX(-102%);padding-top:env(safe-area-inset-top,0px);border-right:1px solid var(--line)}
+#drawer.open{transform:none}
+#sheet{left:50%;bottom:0;width:min(100%,520px);transform:translate(-50%,105%);border-radius:16px 16px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-bottom:0}
+#sheet.open{transform:translate(-50%,0)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:14px 0;background:none;border:0;border-bottom:2px solid transparent;font-size:15px;color:var(--sub)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:500}
+.list{flex:1;overflow:auto;padding:6px 0}
+.list button.row{display:flex;width:100%;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px;background:none;border:0;text-align:left;font-size:15px;line-height:1.4}
+.list button.row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.list button.row.cur{color:var(--acc);font-weight:500}
+.list small{color:var(--sub);font-size:12px;flex:none}
+.bmrow{display:flex;align-items:center}
+.bmrow .row{flex:1}
+.empty{padding:28px 18px;color:var(--sub);font-size:14px;line-height:1.7}
+.set{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px 12px;margin:0 0 14px}
+.set>label,.set>span{font-size:13px;color:var(--sub)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:56px;padding:9px 6px;background:none;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.seg button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:500;box-shadow:inset 0 0 0 1px var(--acc)}
+.sw{height:40px;font-size:13px}
+.sw[data-v=paper]{background:#F5F6F4;color:#1F2528}.sw[data-v=sepia]{background:#E9DFC9;color:#3A2E1F}
+.sw[data-v=green]{background:#D5E5D3;color:#1F3024}.sw[data-v=night]{background:#14171A;color:#C6CBCE}
+.stp{display:flex;align-items:center;gap:10px}
+.stp button{width:44px;height:40px;background:none;border:1px solid var(--line);border-radius:10px;font-size:18px}
+.stp output{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:30;max-width:88vw;padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+#flow table{width:100%;table-layout:fixed;border-collapse:collapse;margin:.6em 0;font-size:.88em;break-inside:avoid}
+#flow td,#flow th{border:1px solid var(--line);padding:.25em .5em;text-indent:0;text-align:left;vertical-align:top}
+#flow ul,#flow ol{margin:0 0 .6em;padding-left:1.6em}
+#flow li p{text-indent:0;margin:0}
+#flow hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+#sheet{max-height:84vh;overflow:auto}
+:root{--wood-a:#A0714A;--wood-b:#76502F;--back:#3C2F26}
+:root[data-theme="night"],:root[data-save="1"]{--wood-a:#5A402E;--wood-b:#42301F;--back:#17120E}
+:root[data-save="1"]{--bg:#000;--ink:#8E9498;--sub:#5C6469;--acc:#7E9BD6;--panel:#07080A;--line:#1B1F22;color-scheme:dark}
+:root[data-save="1"] *{transition:none!important;animation:none!important}
+#veil{position:fixed;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none}
+#shelf{position:fixed;inset:0;z-index:17;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#shelf[hidden]{display:none}
+.sh-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sh-h h2{margin:0;font-size:17px;font-weight:500}
+.sh-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sbtn{min-height:40px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.sbtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.sh-body{flex:1;overflow:auto;padding:18px 14px 32px}
+#rack{--cw:120px;max-width:1000px;margin:0 auto;border:12px solid var(--wood-b);border-top-width:0;background:var(--back) repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,transparent 2px 46px);box-shadow:0 10px 24px rgba(0,0,0,.28)}
+.sign{margin:0 -12px;padding:10px 0 11px;background:linear-gradient(var(--wood-a),var(--wood-b));color:#F3E9DA;text-align:center;font-family:var(--ff);font-weight:700;font-size:18px;letter-spacing:.3em;border-bottom:3px solid rgba(0,0,0,.35)}
+.tier{position:relative;padding:26px 22px 54px;min-height:calc(var(--cw)*1.334 + 80px)}
+.tier::after{content:"";position:absolute;left:0;right:0;bottom:0;height:54px;background:linear-gradient(var(--wood-a),var(--wood-b));border-top:4px solid rgba(255,255,255,.22);box-shadow:0 -6px 10px rgba(0,0,0,.35)}
+.slots{position:relative;z-index:1;display:flex;gap:18px;align-items:flex-end}
+.slot{position:relative;width:var(--cw);flex:none}
+.mag{display:block;width:100%;aspect-ratio:3/4;padding:0;border:0;border-radius:2px;position:relative;overflow:hidden;background-color:var(--c);background-size:cover;background-position:center;color:#fff;transform:perspective(640px) rotateX(5deg);transform-origin:50% 100%;box-shadow:0 8px 12px rgba(0,0,0,.4);transition:transform .18s}
+.mag:hover{transform:perspective(640px) rotateX(2deg) translateY(-6px)}
+.mag::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.26),transparent 42%);pointer-events:none}
+.mag .fm{position:absolute;left:8px;top:8px;padding:2px 6px;font-size:10px;letter-spacing:.05em;background:rgba(0,0,0,.35);border-radius:2px}
+.mag .nm{position:absolute;left:10px;right:10px;top:34px;bottom:16px;display:flex;align-items:center;font-family:var(--ff);font-weight:700;font-size:16px;line-height:1.35;text-align:left;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.mag .nm span{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.mag.img .nm{display:none}
+.mag .pb{position:absolute;left:0;bottom:0;height:5px;background:rgba(255,255,255,.88)}
+.tag{position:absolute;left:2px;right:2px;top:100%;margin-top:10px;padding:3px 6px;background:#ECEEEA;color:#222;border-radius:2px;font-size:11px;line-height:1.35;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.tag b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm{display:none;position:absolute;right:-8px;top:-10px;z-index:3;width:30px;height:30px;border-radius:50%;border:0;background:#B23A3A;color:#fff;font-size:18px;line-height:1}
+.edit .rm{display:block}
+.hint{max-width:1000px;margin:18px auto 0;color:var(--sub);font-size:14px;line-height:1.7}
+:root[data-tone="gray"]{--ink:#A0A0A0;--sub:#666;--acc:#B4B4B4;--line:#222;--panel:#090909;--wood-a:#4C4C4C;--wood-b:#383838;--back:#111}
+:root[data-tone="amber"]{--ink:#B88C50;--sub:#6F5733;--acc:#D4A25C;--line:#261C10;--panel:#0B0905;--wood-a:#5A4228;--wood-b:#43301C;--back:#14100B}
+:root[data-tone="gray"] .mag{background-color:var(--g)}
+:root[data-tone="amber"] .mag{background-color:var(--a)}
+:root[data-tone="gray"] .mag.img,:root[data-tone="amber"] .mag.img{background-image:none!important}
+:root[data-tone="gray"] .mag.img .nm,:root[data-tone="amber"] .mag.img .nm{display:flex}
+:root[data-save="1"] .tag{background:var(--line);color:var(--ink)}
+:root[data-save="1"] .mag .pb{background:var(--ink)}
+@media (max-width:420px){.ib{width:40px}.bar{padding:6px 4px}}
+.ib.on{color:var(--acc)}
+select{width:100%;min-height:40px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;font:inherit;font-size:14px}
+#player{left:50%;bottom:0;width:min(100%,520px);transform:translate(-50%,105%);border-radius:16px 16px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-bottom:0;max-height:88vh;overflow:auto}
+#player.open{transform:translate(-50%,0)}
+.ph{display:flex;align-items:center;justify-content:space-between}
+.ph h3{margin:0;font-size:16px;font-weight:500}
+.now{min-height:44px;margin:4px 0 12px;font-size:14px;line-height:1.6;color:var(--sub)}
+.tp{display:flex;gap:8px;margin-bottom:16px}
+.tp .sbtn{flex:1;padding:0 6px}
+.rg{display:flex;align-items:center;gap:10px}
+.rg output{min-width:40px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.sep{border:0;border-top:1px solid var(--line);margin:4px 0 14px}
+.mrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mrow small{color:var(--sub);font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{margin:0;font-size:12px;line-height:1.7;color:var(--sub)}
+.sr-box{padding:10px 14px}
+.sr-box input{width:100%;min-height:42px;padding:0 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px}
+#srRes mark{background:#F2C94C;color:#111;border-radius:2px}
+#srRes .info{padding:6px 18px;color:var(--sub);font-size:13px}
+::highlight(spoken){background:color-mix(in srgb,var(--acc) 30%,transparent);color:inherit}
+::highlight(found){background:#F2C94C;color:#111}
+#splash{position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:var(--bg);transition:opacity .4s}
+#splash[hidden]{display:none}
+.sp-in{text-align:center;padding:24px}
+.slips{position:relative;display:flex;justify-content:center;gap:7px;height:150px;margin:0 auto 26px}
+.slips i{width:17px;border-radius:2px;background:linear-gradient(90deg,var(--wood-b),var(--wood-a) 45%,var(--wood-b));box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.slips::before,.slips::after{content:"";position:absolute;left:-14px;right:-14px;height:3px;border-radius:2px;background:var(--ink);opacity:.55;z-index:1}
+.slips::before{top:24px}.slips::after{bottom:24px}
+.sp-in h1{margin:0;font-family:var(--ff);font-size:46px;letter-spacing:.3em;text-indent:.3em}
+.sp-sub{margin:10px 0 0;font-size:15px;color:var(--sub)}
+.sp-ver{margin:22px 0 4px;font-size:14px}
+.sp-f{margin:0 0 22px;font-size:12px;line-height:1.8;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar top" id="top">
+    <button class="ib" id="bToc" aria-label="目錄與書籤"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button class="ib" id="bShelf" aria-label="書架"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 8h4v12h-4zM16 5l4 1-3 14-4-1z"/></svg></button>
+    <button class="ib" id="bOpen" aria-label="開啟檔案"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+    <div class="ttl" id="ttl">簡冊</div>
+    <button class="ib" id="bListen" aria-label="聆聽與背景音樂"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z"/></svg></button>
+    <button class="ib" id="bBm" aria-label="加入或移除書籤"><svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></button>
+    <button class="ib txt" id="bSet" aria-label="閱讀設定">Aa</button>
+  </div>
+  <div id="stage"><div id="wrap">
+    <div class="run"><span id="runL"></span><span></span></div>
+    <div id="vp"><div id="flow"></div></div>
+    <div class="run"><span id="runC"></span><span id="runP"></span></div>
+  </div></div>
+  <div class="bar bot" id="bot">
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="閱讀進度">
+    <div id="pg">1 / 1</div>
+  </div>
+</div>
+
+<div id="scrim"></div>
+<aside class="pnl" id="drawer" aria-hidden="true" aria-label="目錄與書籤">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabToc" aria-selected="true">目錄</button>
+    <button role="tab" id="tabBm" aria-selected="false">書籤</button>
+    <button role="tab" id="tabSr" aria-selected="false">搜尋</button>
+  </div>
+  <div class="list" id="listToc"></div>
+  <div class="list" id="listBm" hidden></div>
+  <div class="list" id="listSr" hidden><div class="sr-box"><input type="search" id="srq" placeholder="在這本書中搜尋" aria-label="搜尋全文"></div><div id="srRes"></div></div>
+</aside>
+<section class="pnl" id="sheet" aria-hidden="true" aria-label="閱讀設定">
+  <div class="set"><span>主題</span><div class="seg" data-k="theme">
+    <button class="sw" data-v="paper">白紙</button><button class="sw" data-v="sepia">米黃</button><button class="sw" data-v="green">護眼</button><button class="sw" data-v="night">夜間</button></div></div>
+  <div class="set"><span>字體</span><div class="seg" data-k="font">
+    <button data-v="serif">明體</button><button data-v="sans">黑體</button><button data-v="kai">楷體</button></div></div>
+  <div class="set"><span>字級</span><div class="stp"><button data-step="fs-1" aria-label="縮小字級">−</button><output id="oFs"></output><button data-step="fs+1" aria-label="放大字級">+</button></div></div>
+  <div class="set"><span>行距</span><div class="stp"><button data-step="lh-0.1" aria-label="縮小行距">−</button><output id="oLh"></output><button data-step="lh+0.1" aria-label="放大行距">+</button></div></div>
+  <div class="set"><span>省電</span><div class="seg" data-k="save"><button data-v="0">關閉</button><button data-v="1">開啟</button><button data-v="auto">低電量自動</button></div></div>
+  <div class="set"><span>省電降色</span><div class="seg" data-k="tone"><button data-v="0">原色</button><button data-v="gray">灰階</button><button data-v="amber">琥珀</button></div></div>
+  <div class="set"><span>省電調暗</span><input type="range" id="dim" min="0" max="70" step="5" aria-label="省電模式的調暗程度"></div>
+  <div class="set" style="margin-bottom:0"><span>邊距</span><div class="seg" data-k="mx">
+    <button data-v="14">窄</button><button data-v="28">中</button><button data-v="56">寬</button></div></div>
+</section>
+<section class="pnl" id="player" aria-hidden="true" aria-label="聆聽">
+  <div class="ph"><h3>聆聽</h3><button class="ib" id="plClose" aria-label="關閉聆聽面板"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="now" id="now">按下播放，從目前這一頁開始朗讀。</div>
+  <div class="tp"><button class="sbtn" id="tpPrev">上一句</button><button class="sbtn" id="tpPlay">播放</button><button class="sbtn" id="tpStop">停止</button><button class="sbtn" id="tpNext">下一句</button></div>
+  <div class="set"><span>語音</span><select id="voice" aria-label="選擇語音"></select></div>
+  <div class="set"><span>語速</span><div class="rg"><input type="range" id="rate" min="0.5" max="2" step="0.1" aria-label="語速"><output id="oRate"></output></div></div>
+  <div class="set"><span>語調</span><div class="rg"><input type="range" id="pitch" min="0.5" max="2" step="0.1" aria-label="語調"><output id="oPitch"></output></div></div>
+  <div class="set"><span>語音音量</span><div class="rg"><input type="range" id="tvol" min="0" max="100" step="5" aria-label="語音音量"><output id="oTvol"></output></div></div>
+  <hr class="sep">
+  <div class="set"><span>背景音樂</span><div class="seg" data-k="music"><button data-v="off">關閉</button><button data-v="rain">雨聲</button><button data-v="sea">海浪</button><button data-v="white">白噪音</button><button data-v="chord">和弦</button><button data-v="file">本機檔案</button></div></div>
+  <div class="set"><span>音樂音量</span><div class="rg"><input type="range" id="mvol" min="0" max="100" step="5" aria-label="音樂音量"><output id="oMvol"></output></div></div>
+  <div class="set"><span>曲目</span><div class="mrow"><button class="sbtn" id="mPick">選擇音樂檔</button><button class="sbtn" id="mNext">下一首</button><small id="mName"></small></div></div>
+  <hr class="sep">
+  <div class="set"><span>省電聆聽</span><div class="seg" data-k="listen"><button data-v="0">關閉</button><button data-v="1">開啟</button></div></div>
+  <div class="set"><span>降色</span><div class="seg" data-k="tone"><button data-v="0">原色</button><button data-v="gray">灰階</button><button data-v="amber">琥珀</button></div></div>
+  <p class="note">省電聆聽會切換為純黑底、調暗螢幕並保持亮屏，避免手機鎖屏後朗讀被中斷；降色在省電模式開啟時生效。背景音樂為即時合成的環境音，或使用你自己的音樂檔。</p>
+</section>
+<input type="file" id="mfile" accept="audio/*" multiple hidden>
+<div id="toast" role="status"></div>
+<section id="shelf" hidden aria-label="書架">
+  <header class="sh-h"><h2>書架</h2><div class="sh-act"><button class="sbtn" id="shOpen">開啟檔案</button><button class="sbtn" id="shEdit" aria-pressed="false">整理</button><button class="sbtn" id="shClose">回到閱讀</button></div></header>
+  <div class="sh-body"><div id="rack"></div><p class="hint" id="shHint" hidden>書架目前是空的。開啟一本書之後，它就會放在這裡。</p></div>
+</section>
+<div id="splash" role="dialog" aria-label="簡冊 版本資訊">
+  <div class="sp-in">
+    <div class="slips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <h1>簡冊</h1>
+    <p class="sp-sub">電子書閱讀器</p>
+    <p class="sp-ver">版本 1.0.0</p>
+    <p class="sp-f">支援 EPUB、PDF、DOCX、PPTX、TXT<br>語音朗讀　背景音樂　省電模式</p>
+    <button class="sbtn" id="spGo">開始閱讀</button>
+  </div>
+</div>
+<div id="veil"></div>
+<input type="file" id="file" accept=".epub,.txt,.text,.docx,.doc,.pptx,.ppt,.pdf,application/pdf" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var root=document.documentElement,flow=$("#flow"),vp=$("#vp"),wrap=$("#wrap");
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+           set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var FONTS={serif:'"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif',
+  sans:'"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif',
+  kai:'"Kaiti TC","BiauKai","DFKai-SB","KaiTi","Noto Serif TC",serif'};
+
+/* ---------- 設定 ---------- */
+var lowBat=false;var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
+var cfg=Object.assign({theme:dark?"night":"paper",font:"serif",fs:19,lh:1.9,mx:"28",save:"0",dim:30,tone:"gray",voice:"",rate:1,pitch:1,tvol:100,music:"off",mvol:40,listen:"0",lp:null},store.get("moye:cfg",{}));
+function applyCfg(){
+  root.dataset.theme=cfg.theme;
+  var saveOn=cfg.save==="1"||(cfg.save==="auto"&&lowBat);
+  root.dataset.save=saveOn?"1":"0";
+  root.dataset.tone=saveOn?cfg.tone:"0";
+  $("#veil").style.opacity=saveOn?cfg.dim/100:0;
+  $("#dim").value=cfg.dim;
+  $("#rate").value=cfg.rate;$("#oRate").textContent=Number(cfg.rate).toFixed(1)+"×";
+  $("#pitch").value=cfg.pitch;$("#oPitch").textContent=Number(cfg.pitch).toFixed(1);
+  $("#tvol").value=cfg.tvol;$("#oTvol").textContent=cfg.tvol+"%";
+  $("#mvol").value=cfg.mvol;$("#oMvol").textContent=cfg.mvol+"%";
+  if(MG)MG.gain.value=cfg.mvol/100*0.7;
+  if(aud)aud.volume=cfg.mvol/100;
+  root.style.setProperty("--fs",cfg.fs+"px");
+  root.style.setProperty("--lh",cfg.lh);
+  root.style.setProperty("--mx",cfg.mx+"px");
+  root.style.setProperty("--ff",FONTS[cfg.font]);
+  $("#oFs").textContent=cfg.fs;$("#oLh").textContent=Number(cfg.lh).toFixed(1);
+  document.querySelectorAll(".seg").forEach(function(g){
+    g.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",String(cfg[g.dataset.k]==b.dataset.v))});
+  });
+  store.set("moye:cfg",cfg);
+}
+
+/* ---------- 狀態與排版 ---------- */
+var S={book:null,page:0,total:1,step:1,gap:0,W:0,H:0,chPages:[],frac:0};
+var timer=0;
+function schedule(){clearTimeout(timer);timer=setTimeout(function(){layout(true)},120)}
+function layout(keep){
+  if(!S.book)return;
+  var frac=keep&&S.total>1?S.page/S.total:S.frac;
+  var cols=innerWidth>=960?2:1;
+  wrap.style.maxWidth=cols===2?"1180px":"720px";
+  var r=vp.getBoundingClientRect();
+  S.W=Math.floor(r.width);S.H=Math.floor(r.height);
+  S.gap=cols===2?56:32;S.step=S.W+S.gap;
+  flow.style.transition="none";flow.style.transform="none";
+  flow.style.width=S.W+"px";flow.style.height=S.H+"px";
+  flow.style.columnCount=cols;flow.style.columnGap=S.gap+"px";
+  S.total=Math.max(1,Math.ceil((flow.scrollWidth-1)/S.step));
+  var fl=flow.getBoundingClientRect().left;
+  S.chPages=[].map.call(flow.querySelectorAll(".ch"),function(el){
+    return Math.max(0,Math.floor((el.getBoundingClientRect().left-fl+2)/S.step));
+  });
+  $("#slider").max=S.total-1;
+  go(Math.round(frac*S.total),false);
+}
+function go(p,anim,user){
+  p=Math.max(0,Math.min(S.total-1,p));S.page=p;
+  flow.style.transition=anim?"":"none";
+  flow.style.transform="translateX("+(-p*S.step)+"px)";
+  if(!anim)requestAnimationFrame(function(){requestAnimationFrame(function(){flow.style.transition=""})});
+  if(user)bars(false);
+  S.frac=p/S.total;
+  if(S.book)store.set("moye:pos:"+S.book.id,{frac:S.frac,t:Date.now()});
+  ui();
+}
+function chIdx(){var c=0;for(var i=0;i<S.chPages.length;i++){if(S.chPages[i]<=S.page)c=i}return c}
+function ui(){
+  var b=S.book,c=chIdx(),t=b.chapters[c]?b.chapters[c].title:"";
+  $("#pg").textContent=(S.page+1)+" / "+S.total;
+  $("#slider").value=S.page;
+  $("#runL").textContent=b.title;
+  $("#runC").textContent=t;
+  $("#runP").textContent=Math.round(S.frac*100)+"%";
+  $("#bBm").classList.toggle("on",!!findBm());
+  document.querySelectorAll("#listToc .row").forEach(function(el){el.classList.toggle("cur",+el.dataset.ch===c)});
+}
+
+/* ---------- 書籤 ---------- */
+function bms(){return store.get("moye:bm:"+S.book.id,[])}
+function findBm(){var f=S.page/S.total,tol=0.5/S.total;return bms().find(function(x){return Math.abs(x.frac-f)<tol})}
+function toggleBm(){
+  var list=bms(),hit=findBm();
+  if(hit){list=list.filter(function(x){return x!==hit&&x.frac!==hit.frac});toast("已移除書籤")}
+  else{var c=chIdx();list.push({frac:S.page/S.total,label:S.book.chapters[c].title});toast("已加入書籤")}
+  store.set("moye:bm:"+S.book.id,list);renderBm();ui();
+}
+function renderBm(){
+  var box=$("#listBm"),list=bms().sort(function(a,b){return a.frac-b.frac});
+  if(!list.length){box.innerHTML='<div class="empty">還沒有書籤。閱讀時按右上角的書籤圖示，就能記住這一頁。</div>';return}
+  box.innerHTML=list.map(function(x,i){
+    return '<div class="bmrow"><button class="row" data-f="'+x.frac+'"><span>'+esc(x.label)+'</span><small>'+Math.round(x.frac*100)+'%</small></button>'+
+    '<button class="ib" data-del="'+i+'" aria-label="刪除書籤"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  }).join("");
+  box._list=list;
+}
+
+/* ---------- 目錄 ---------- */
+function renderToc(){
+  var b=S.book,items=b.toc&&b.toc.length?b.toc:b.chapters.map(function(c,i){return{t:c.title,ch:i}});
+  $("#listToc").innerHTML=items.map(function(x){
+    return '<button class="row" data-ch="'+x.ch+'"><span>'+esc(x.t)+'</span></button>';
+  }).join("")||'<div class="empty">這本書沒有目錄。</div>';
+}
+
+/* ---------- 載入書籍 ---------- */
+function hash(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))|0}return String(h>>>0)}
+function setBook(b){
+  b.id=b.id||hash(b.title+"|"+b.chapters.length+"|"+b.chapters.reduce(function(n,c){return n+c.html.length},0));
+  ttsStop();TX={};S.book=b;S.total=1;S.page=0;
+  flow.innerHTML=b.chapters.map(function(c,i){return '<section class="ch" data-i="'+i+'">'+c.html+'</section>'}).join("");
+  register(b);
+  $("#ttl").textContent=b.title;document.title=b.title+" · 簡冊";
+  S.frac=store.get("moye:pos:"+b.id,{frac:0}).frac||0;
+  renderToc();renderBm();showShelf(false);
+  flow.querySelectorAll("img").forEach(function(im){im.addEventListener("load",schedule)});
+  layout(false);
+  panels(null);
+}
+var SAMPLE={id:"sample",title:"簡冊使用說明",chapters:[
+{title:"第一章　翻開第一頁",html:'<h2>第一章　翻開第一頁</h2>'+
+ '<p>歡迎使用簡冊。這是一個只需要打開瀏覽器就能使用的電子書閱讀器，書不會上傳到任何地方，所有內容都留在你的裝置上。</p>'+
+ '<p>要翻到下一頁，可以點螢幕右側，或是向左滑動；要回到上一頁，點左側或向右滑動。鍵盤上的方向鍵、空白鍵與 Page Up、Page Down 也都能翻頁。</p>'+
+ '<p>點一下螢幕中央，會叫出上方與下方的工具列。上方可以開啟目錄、載入檔案、加入書籤與調整設定；下方的滑桿可以快速跳到書中任何位置。</p>'+
+ '<p>在寬螢幕上，簡冊會自動切換成左右兩欄的跨頁版面，像是攤開一本實體書；在手機上則是單欄，適合單手握持。轉動裝置或調整視窗大小時，頁面會重新排版，並停在你原本讀到的位置。</p>'+
+ '<p>每一本書的閱讀位置都會自動記住。下次再開同一本書，會直接回到你離開的那一頁。</p>'},
+{title:"第二章　讓字好讀",html:'<h2>第二章　讓字好讀</h2>'+
+ '<p>按下右上角的「Aa」，可以調整閱讀的樣子。白紙適合明亮的環境，米黃接近紙本書的色調，護眼綠的對比較柔和，夜間模式則在昏暗的房間裡不刺眼。</p>'+
+ '<p>字體提供明體、黑體與楷體三種。明體筆畫有粗細變化，長時間閱讀比較舒服；黑體線條均勻，在小螢幕上清晰俐落；楷體會使用裝置內建的字型，若裝置沒有安裝，會自動改用明體。</p>'+
+ '<p>字級與行距可以一格一格微調。行距太緊會讓眼睛容易跳行，太鬆又會讓段落顯得鬆散，多試幾次，找到最適合自己的比例。</p>'+
+ '<p>邊距分成窄、中、寬三段。想在小螢幕上多容納一些文字，就選窄；想要接近印刷書的留白，就選寬。</p>'},
+{title:"第三章　帶走你的書",html:'<h2>第三章　帶走你的書</h2>'+
+ '<p>按上方的資料夾圖示，或直接把檔案拖進視窗，就能開啟自己的書。目前支援 EPUB、TXT、DOCX、DOC、PPTX、PPT 與 PDF。</p>'+
+ '<p>EPUB 會讀取書中的目錄與插圖，並套用簡冊的字體與版面，讓每一本書看起來一致。TXT 會自動辨識「第一章」「第二回」這類標題來切分章節，也會自動判斷常見的中文編碼。</p>'+
+ '<p>想記住某一頁，就按書籤圖示。所有書籤都收在左上角目錄裡的「書籤」分頁，點一下就能回到那一頁。</p>'+
+ '<p>按上方的耳機圖示，簡冊可以從目前這一頁開始朗讀，讓你自己挑選語音、語速與語調，也能同時播放背景音樂，一邊聽音樂一邊聽書。</p><p>有帶 DRM 保護的書籍無法開啟，這是格式本身的限制。祝你閱讀愉快。</p>'}
+],toc:null};
+
+function paraHtml(t){return t.split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean).map(function(l){return "<p>"+esc(l)+"</p>"}).join("")}
+async function readText(file){
+  var buf=await file.arrayBuffer(),t=new TextDecoder("utf-8").decode(buf);
+  if(t.indexOf("\uFFFD")>-1){
+    for(var e of["big5","gbk"]){try{var x=new TextDecoder(e).decode(buf);if(x.indexOf("\uFFFD")<0){t=x;break}}catch(_){}}
+  }
+  return t;
+}
+async function loadTxt(file){
+  var t=await readText(file),title=file.name.replace(/\.[^.]+$/,"");
+  var re=/^\s*(第[零〇一二三四五六七八九十百千萬0-9]+[章回節节卷集部篇].{0,30}|Chapter\s+\d+.{0,40})\s*$/i;
+  var chs=[],cur=null;
+  t.split(/\r?\n/).forEach(function(line){
+    if(re.test(line)){cur={title:line.trim(),lines:[]};chs.push(cur)}
+    else{if(!cur){cur={title:title,lines:[]};chs.push(cur)}cur.lines.push(line)}
+  });
+  return{title:title,toc:null,chapters:chs.map(function(c){
+    return{title:c.title,html:"<h2>"+esc(c.title)+"</h2>"+paraHtml(c.lines.join("\n"))};
+  })};
+}
+function resolve(dir,href){
+  var out=[];(dir+href).split("/").forEach(function(p){if(p===".."){out.pop()}else if(p&&p!=="."){out.push(p)}});
+  return out.join("/");
+}
+var MIME={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",svg:"image/svg+xml"};
+async function loadEpub(file){
+  if(!window.JSZip)throw new Error("缺少解壓縮元件，請檢查網路連線");
+  var zip=await JSZip.loadAsync(file);
+  var rd=async function(p,t){var f=zip.file(p)||zip.file(decodeURIComponent(p));return f?f.async(t||"string"):null};
+  var P=function(s,t){return new DOMParser().parseFromString(s,t)};
+  var cont=await rd("META-INF/container.xml");
+  if(!cont)throw new Error("不是有效的 EPUB 檔案");
+  var opfPath=P(cont,"application/xml").querySelector("rootfile").getAttribute("full-path");
+  var opf=P(await rd(opfPath),"application/xml");
+  var base=opfPath.indexOf("/")>-1?opfPath.slice(0,opfPath.lastIndexOf("/")+1):"";
+  var man={};
+  opf.querySelectorAll("manifest > item").forEach(function(i){
+    man[i.getAttribute("id")]={href:resolve(base,i.getAttribute("href")),type:i.getAttribute("media-type")||"",props:i.getAttribute("properties")||""};
+  });
+  var tEl=opf.getElementsByTagName("dc:title")[0];
+  var title=tEl?tEl.textContent.trim():file.name.replace(/\.[^.]+$/,"");
+  var spine=[].map.call(opf.querySelectorAll("spine > itemref"),function(i){return man[i.getAttribute("idref")]}).filter(function(m){return m&&/html/.test(m.type)});
+  var idxOf={};spine.forEach(function(m,i){idxOf[m.href]=i});
+  var chapters=[];
+  for(var i=0;i<spine.length;i++){
+    var m=spine[i],src=await rd(m.href);if(src==null)continue;
+    var d=P(src,"text/html"),body=d.body;
+    body.querySelectorAll("script,style,link,iframe,object,embed,form,audio,video").forEach(function(n){n.remove()});
+    body.querySelectorAll("*").forEach(function(n){
+      [].slice.call(n.attributes).forEach(function(a){
+        var k=a.name.toLowerCase();
+        if(k.indexOf("on")===0||k==="style"||k==="class"||(k==="href"&&/^\s*javascript:/i.test(a.value)))n.removeAttribute(a.name);
+      });
+    });
+    var dir=m.href.indexOf("/")>-1?m.href.slice(0,m.href.lastIndexOf("/")+1):"";
+    for(var im of [].slice.call(body.querySelectorAll("img"))){
+      var s=im.getAttribute("src")||"",bl=null;
+      if(s&&!/^(https?:|data:)/i.test(s)){
+        var path=resolve(dir,s.split("#")[0]),data=await rd(path,"base64");
+        if(data){var ext=path.split(".").pop().toLowerCase();bl="data:"+(MIME[ext]||"image/*")+";base64,"+data}
+      }
+      if(bl){im.setAttribute("src",bl)}else if(!/^data:/i.test(s)){im.remove()}
+    }
+    var h=body.querySelector("h1,h2,h3"),ct=h?h.textContent.trim().replace(/\s+/g," "):"";
+    chapters.push({title:ct||("第 "+(chapters.length+1)+" 節"),html:body.innerHTML,href:m.href});
+  }
+  if(!chapters.length)throw new Error("這個 EPUB 沒有可閱讀的內容，可能有 DRM 保護");
+  /* 目錄 */
+  var toc=[],navItem=Object.keys(man).map(function(k){return man[k]}).find(function(x){return /\bnav\b/.test(x.props)});
+  var ncxItem=Object.keys(man).map(function(k){return man[k]}).find(function(x){return /ncx/.test(x.type)});
+  var addToc=function(label,href,tbase){
+    var p=resolve(tbase,(href||"").split("#")[0]);
+    var ci=chapters.findIndex(function(c){return c.href===p});
+    if(ci>-1&&label)toc.push({t:label.trim().replace(/\s+/g," "),ch:ci});
+  };
+  try{
+    if(navItem){
+      var nd=P(await rd(navItem.href),"text/html"),nb=navItem.href.indexOf("/")>-1?navItem.href.slice(0,navItem.href.lastIndexOf("/")+1):"";
+      var nv=nd.querySelector('nav[epub\\:type="toc"]')||nd.querySelector("nav");
+      if(nv)nv.querySelectorAll("a").forEach(function(a){addToc(a.textContent,a.getAttribute("href"),nb)});
+    }else if(ncxItem){
+      var xd=P(await rd(ncxItem.href),"application/xml"),xb=ncxItem.href.indexOf("/")>-1?ncxItem.href.slice(0,ncxItem.href.lastIndexOf("/")+1):"";
+      xd.querySelectorAll("navPoint").forEach(function(np){
+        var l=np.querySelector("navLabel > text"),c=np.querySelector("content");
+        if(l&&c)addToc(l.textContent,c.getAttribute("src"),xb);
+      });
+    }
+  }catch(e){toc=[]}
+  var seen={};toc=toc.filter(function(x){if(seen[x.ch])return false;seen[x.ch]=1;return true});
+  var cover=null;
+  try{
+    var cm=opf.querySelector('meta[name="cover"]'),cit=null;
+    Object.keys(man).forEach(function(k){if(/cover-image/.test(man[k].props))cit=man[k]});
+    if(!cit&&cm)cit=man[cm.getAttribute("content")];
+    if(cit){var cd=await rd(cit.href,"base64");if(cd&&cd.length<450000)cover="data:"+(cit.type||"image/jpeg")+";base64,"+cd}
+  }catch(e){}
+  return{title:title,toc:toc,chapters:chapters,cover:cover};
+}
+async function openFile(file){
+  if(!file)return;
+  toast("正在載入⋯⋯");
+  try{
+    var n=file.name.toLowerCase(),b,fmt;
+    var kind=await sniff(file,n);
+    if(kind==="epub"){b=await loadEpub(file);fmt="EPUB"}
+    else if(kind==="docx"){b=await loadDocx(file);fmt="DOCX"}
+    else if(kind==="pptx"){b=await loadPptx(file);fmt="PPTX"}
+    else if(kind==="pdf"){b=await loadPdf(file);fmt="PDF"}
+    else if(kind==="doc"||kind==="ppt"){b=await loadLegacy(file,kind);fmt=kind.toUpperCase()}
+    else if(/\.(txt|text)$/.test(n)){b=await loadTxt(file);fmt="TXT"}
+    else throw new Error("目前支援 EPUB、TXT、DOC、DOCX、PPT、PPTX、PDF");
+    b.fmt=fmt;setBook(b);toast("已開啟《"+b.title+"》");
+  }catch(e){toast("無法開啟：" +(e&&e.message?e.message:"檔案格式有誤"))}
+}
+
+/* ---------- 介面行為 ---------- */
+var tt=0;
+function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("on")},2400)}
+function bars(show){$("#top").classList.toggle("hide",!show);$("#bot").classList.toggle("hide",!show)}
+function panels(which){
+  var d=$("#drawer"),s=$("#sheet");
+  d.classList.toggle("open",which==="d");d.setAttribute("aria-hidden",String(which!=="d"));
+  s.classList.toggle("open",which==="s");s.setAttribute("aria-hidden",String(which!=="s"));
+  $("#player").classList.toggle("open",which==="p");$("#player").setAttribute("aria-hidden",String(which!=="p"));
+  $("#scrim").classList.toggle("on",!!which&&which!=="p");
+}
+function tab(name){
+  var t=name==="toc";
+  ["toc","bm","sr"].forEach(function(k){$("#tab"+{toc:"Toc",bm:"Bm",sr:"Sr"}[k]).setAttribute("aria-selected",String(k===name))});
+  $("#listToc").hidden=name!=="toc";$("#listBm").hidden=name!=="bm";$("#listSr").hidden=name!=="sr";if(name==="sr")$("#srq").focus();
+}
+function next(u){if(S.page<S.total-1)go(S.page+1,true,u);else toast("已到最後一頁")}
+function prev(u){if(S.page>0)go(S.page-1,true,u);else toast("已是第一頁")}
+
+$("#bToc").onclick=function(){panels("d");tab("toc")};
+$("#bOpen").onclick=function(){$("#file").click()};
+$("#bBm").onclick=toggleBm;
+$("#bSet").onclick=function(){panels("s")};
+$("#scrim").onclick=function(){panels(null)};
+$("#tabToc").onclick=function(){tab("toc")};
+$("#tabBm").onclick=function(){tab("bm");renderBm()};
+$("#file").onchange=function(e){openFile(e.target.files[0]);e.target.value=""};
+$("#slider").oninput=function(e){go(+e.target.value,false)};
+$("#listToc").onclick=function(e){
+  var b=e.target.closest(".row");if(!b)return;
+  go(S.chPages[+b.dataset.ch]||0,false);panels(null);bars(false);
+};
+$("#listBm").onclick=function(e){
+  var del=e.target.closest("[data-del]"),row=e.target.closest(".row");
+  if(del){var l=$("#listBm")._list,x=l[+del.dataset.del];
+    store.set("moye:bm:"+S.book.id,bms().filter(function(y){return y.frac!==x.frac}));renderBm();ui();return}
+  if(row){go(Math.round(+row.dataset.f*S.total),false);panels(null);bars(false)}
+};
+$("#sheet").onclick=function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.step){
+    if(b.dataset.step.indexOf("fs")===0)cfg.fs=Math.max(14,Math.min(30,cfg.fs+(b.dataset.step==="fs+1"?1:-1)));
+    else cfg.lh=Math.round(Math.max(1.4,Math.min(2.6,+cfg.lh+(b.dataset.step==="lh+0.1"?0.1:-0.1)))*10)/10;
+  }else{
+    var k=b.parentElement.dataset.k;cfg[k]=b.dataset.v;
+  }
+  applyCfg();schedule();
+};
+
+/* 點擊分區與滑動 */
+var sx=0,sy=0,swiped=false;
+vp.addEventListener("pointerdown",function(e){sx=e.clientX;sy=e.clientY;swiped=false});
+vp.addEventListener("pointerup",function(e){
+  var dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){swiped=true;dx<0?next(true):prev(true)}
+});
+vp.addEventListener("click",function(e){
+  var a=e.target.closest("a");
+  if(a){e.preventDefault();var h=a.getAttribute("href")||"";if(/^https?:/i.test(h))window.open(h,"_blank","noopener");return}
+  if(swiped){swiped=false;return}
+  var r=vp.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  if(x<0.3)prev(true);else if(x>0.7)next(true);
+  else bars($("#top").classList.contains("hide"));
+});
+document.addEventListener("keydown",function(e){
+  if(e.target.matches&&e.target.matches("input[type=range]")&&/Arrow/.test(e.key))return;
+  var k=e.key,tg=e.target.tagName;
+  if(k!=="Escape"&&(tg==="SELECT"||tg==="TEXTAREA"||(tg==="INPUT"&&e.target.type!=="range")||(tg==="BUTTON"&&(k===" "||k==="Enter"))))return;
+  if(!$("#shelf").hidden){if(k==="Escape")showShelf(false);return}
+  if(k==="Escape"){panels(null);return}
+  if(k==="ArrowRight"||k==="ArrowDown"||k==="PageDown"||k===" "){e.preventDefault();next(true)}
+  else if(k==="ArrowLeft"||k==="ArrowUp"||k==="PageUp"){e.preventDefault();prev(true)}
+  else if(k==="Home")go(0,false,true);
+  else if(k==="End")go(S.total-1,false,true);
+});
+window.addEventListener("dragover",function(e){e.preventDefault()});
+window.addEventListener("drop",function(e){e.preventDefault();if(e.dataTransfer.files[0])openFile(e.dataTransfer.files[0])});
+if(window.ResizeObserver)new ResizeObserver(schedule).observe(vp);else window.addEventListener("resize",schedule);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule);
+
+/* ===== IndexedDB ===== */
+var DB=null;
+function idb(){
+  return DB||(DB=new Promise(function(res,rej){
+    try{var r=indexedDB.open("moye",1);
+      r.onupgradeneeded=function(){r.result.createObjectStore("books",{keyPath:"id"});r.result.createObjectStore("covers",{keyPath:"id"})};
+      r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};
+    }catch(e){rej(e)}
+  }));
+}
+function dbOp(st,mode,fn){
+  return idb().then(function(d){return new Promise(function(res,rej){
+    var t=d.transaction(st,mode),rq=fn(t.objectStore(st));
+    t.oncomplete=function(){res(rq&&rq.result)};t.onerror=t.onabort=function(){rej(t.error)};
+  })});
+}
+function register(b){
+  var l=store.get("moye:shelf",[]);
+  if(!l.some(function(m){return m.id===b.id}))l.push({id:b.id,title:b.title,fmt:b.fmt||"說明"});
+  store.set("moye:shelf",l);
+  if(b.id!=="sample"&&!b._saved){
+    b._saved=true;
+    dbOp("books","readwrite",function(s){return s.put({id:b.id,title:b.title,fmt:b.fmt,toc:b.toc,chapters:b.chapters})})
+      .catch(function(){toast("儲存空間不足，這本書不會出現在書架上")});
+    if(b.cover)dbOp("covers","readwrite",function(s){return s.put({id:b.id,cover:b.cover})}).catch(function(){});
+  }
+}
+
+/* ===== 書架 ===== */
+var PAL=["#3B5B7A","#7A3B4A","#3E6B52","#8A6A2E","#5A4B86","#2F6F73","#8A4A2E","#4A4F58"];
+function tn(hx,k){
+  var r=parseInt(hx.slice(1,3),16),g=parseInt(hx.slice(3,5),16),b=parseInt(hx.slice(5,7),16),L=(0.3*r+0.59*g+0.11*b)*0.8;
+  var v=k==="g"?[L,L,L]:[L,L*0.72,L*0.38];
+  return"rgb("+v.map(Math.round).join(",")+")";
+}
+function showShelf(on){
+  var sh=$("#shelf");sh.hidden=!on;
+  if(on){panels(null);renderShelf();$("#shClose").focus()}
+}
+function renderShelf(){
+  var rack=$("#rack");
+  var list=store.get("moye:shelf",[]).map(function(m){
+    var p=store.get("moye:pos:"+m.id,{});return{id:m.id,title:m.title,fmt:m.fmt,frac:p.frac||0,t:p.t||0};
+  }).sort(function(a,b){return b.t-a.t});
+  var cw=innerWidth<600?96:120,gap=18;
+  rack.style.setProperty("--cw",cw+"px");
+  var per=Math.max(1,Math.floor((rack.clientWidth-44+gap)/(cw+gap)));
+  var tiers=Math.max(2,Math.ceil(list.length/per)),h='<div class="sign">近期閱讀</div>';
+  for(var t=0;t<tiers;t++){
+    h+='<div class="tier"><div class="slots">';
+    list.slice(t*per,(t+1)*per).forEach(function(m){
+      var c=PAL[parseInt(hash(m.id),10)%PAL.length],pc=Math.round(m.frac*100);
+      h+='<div class="slot"><button class="mag" style="--c:'+c+';--g:'+tn(c,"g")+';--a:'+tn(c,"a")+'" data-open="'+esc(m.id)+'" aria-label="開啟《'+esc(m.title)+'》，讀到 '+pc+'%">'+
+        '<span class="fm">'+esc(m.fmt||"")+'</span><span class="nm"><span>'+esc(m.title)+'</span></span><span class="pb" style="width:'+pc+'%"></span></button>'+
+        '<div class="tag"><b>'+esc(m.title)+'</b>讀到 '+pc+'%</div>'+
+        '<button class="rm" data-rm="'+esc(m.id)+'" aria-label="將《'+esc(m.title)+'》移出書架">×</button></div>';
+    });
+    h+='</div></div>';
+  }
+  rack.innerHTML=h;
+  $("#shHint").hidden=list.length>0;
+  dbOp("covers","readonly",function(s){return s.getAll()}).then(function(all){
+    (all||[]).forEach(function(c){
+      var el=rack.querySelector('.mag[data-open="'+CSS.escape(c.id)+'"]');
+      if(el&&c.cover){el.style.backgroundImage='url("'+c.cover+'")';el.classList.add("img")}
+    });
+  }).catch(function(){});
+}
+function removeBook(id){
+  store.set("moye:shelf",store.get("moye:shelf",[]).filter(function(m){return m.id!==id}));
+  ["books","covers"].forEach(function(n){dbOp(n,"readwrite",function(o){return o.delete(id)}).catch(function(){})});
+  renderShelf();toast("已移出書架");
+}
+async function openFromShelf(id){
+  if(S.book&&S.book.id===id){showShelf(false);return}
+  var rec=id==="sample"?SAMPLE:null;
+  if(!rec){try{rec=await dbOp("books","readonly",function(s){return s.get(id)})}catch(e){}}
+  if(!rec){toast("找不到這本書的內容，請重新開啟檔案");return}
+  rec._saved=true;setBook(rec);
+}
+
+/* ===== 格式判斷 ===== */
+async function sniff(file,n){
+  var h=new Uint8Array(await file.slice(0,4).arrayBuffer()),ext=(n.match(/\.(\w+)$/)||[])[1]||"";
+  if(h[0]===0x50&&h[1]===0x4B){
+    if(ext==="epub")return"epub";
+    var z=await JSZip.loadAsync(file);
+    if(z.file("word/document.xml"))return"docx";
+    if(z.file("ppt/presentation.xml"))return"pptx";
+    if(z.file("META-INF/container.xml"))return"epub";
+    return"zip";
+  }
+  if(h[0]===0x25&&h[1]===0x50&&h[2]===0x44&&h[3]===0x46)return"pdf";
+  if(h[0]===0xD0&&h[1]===0xCF)return/^ppt/.test(ext)?"ppt":"doc";
+  return ext;
+}
+function splitHtml(title,html){
+  var b=new DOMParser().parseFromString(html,"text/html").body;
+  b.querySelectorAll("script,style,iframe,object,embed,form").forEach(function(n){n.remove()});
+  var lv=b.querySelector("h1")?"H1":"H2",chs=[],cur=null;
+  [].slice.call(b.children).forEach(function(n){
+    if(n.tagName===lv||!cur){cur={title:(n.tagName===lv&&n.textContent.trim())||title,html:""};chs.push(cur)}
+    cur.html+=n.outerHTML;
+  });
+  if(!chs.length)throw new Error("文件沒有可顯示的內容");
+  return{title:title,toc:null,chapters:chs};
+}
+
+/* ===== DOCX ===== */
+async function loadDocx(file){
+  var buf=await file.arrayBuffer(),title=file.name.replace(/\.[^.]+$/,""),html="";
+  if(window.mammoth){html=(await mammoth.convertToHtml({arrayBuffer:buf})).value}
+  else{
+    var z=await JSZip.loadAsync(buf),f=z.file("word/document.xml");
+    if(!f)throw new Error("不是有效的 DOCX 檔案");
+    var d=new DOMParser().parseFromString(await f.async("string"),"application/xml");
+    html=[].map.call(d.getElementsByTagName("w:p"),function(p){
+      var t=[].map.call(p.getElementsByTagName("w:t"),function(x){return x.textContent}).join("");
+      return t.trim()?"<p>"+esc(t)+"</p>":"";
+    }).join("");
+  }
+  return splitHtml(title,html);
+}
+
+/* ===== PPTX ===== */
+async function loadPptx(file){
+  var z=await JSZip.loadAsync(file),title=file.name.replace(/\.[^.]+$/,"");
+  var P=function(x){return new DOMParser().parseFromString(x,"application/xml")};
+  var rd=async function(q){var f=z.file(q);return f?f.async("string"):null};
+  var txt=function(p){return[].map.call(p.getElementsByTagName("a:t"),function(x){return x.textContent}).join("").trim()};
+  var order=[];
+  try{
+    var pres=P(await rd("ppt/presentation.xml")),rels=P(await rd("ppt/_rels/presentation.xml.rels")),map={};
+    [].forEach.call(rels.getElementsByTagName("Relationship"),function(r){map[r.getAttribute("Id")]=r.getAttribute("Target")});
+    [].forEach.call(pres.getElementsByTagName("p:sldId"),function(sd){
+      var t=map[sd.getAttribute("r:id")];
+      if(t)order.push(t.charAt(0)==="/"?t.slice(1):resolve("ppt/",t));
+    });
+  }catch(e){order=[]}
+  if(!order.length){
+    order=Object.keys(z.files).filter(function(q){return/^ppt\/slides\/slide\d+\.xml$/.test(q)}).sort(function(a,b){
+      return parseInt(a.match(/(\d+)\.xml/)[1],10)-parseInt(b.match(/(\d+)\.xml/)[1],10)});
+  }
+  var chs=[];
+  for(var i=0;i<order.length;i++){
+    var path=order[i],xml=await rd(path);if(!xml)continue;
+    var d=P(xml),ttl="",body=[],notes=[];
+    [].forEach.call(d.getElementsByTagName("p:sp"),function(sp){
+      var ph=sp.getElementsByTagName("p:ph")[0],ty=ph?(ph.getAttribute("type")||""):"";
+      var ps=[].map.call(sp.getElementsByTagName("a:p"),txt).filter(Boolean);
+      if(/^(title|ctrTitle)$/.test(ty)){if(!ttl)ttl=ps.join(" ")}
+      else if(!/^(sldNum|dt|ftr)$/.test(ty))body=body.concat(ps);
+    });
+    [].forEach.call(d.getElementsByTagName("a:tr"),function(tr){
+      var cells=[].map.call(tr.getElementsByTagName("a:tc"),function(tc){return[].map.call(tc.getElementsByTagName("a:p"),txt).filter(Boolean).join(" ")});
+      if(cells.join("").trim())body.push(cells.join("　|　"));
+    });
+    try{
+      var rx=await rd(path.replace(/([^\/]+)$/,"_rels/$1.rels"));
+      if(rx){
+        var rr=[].find.call(P(rx).getElementsByTagName("Relationship"),function(r){return/notesSlide$/.test(r.getAttribute("Type"))});
+        var nx=rr?await rd(resolve(path.replace(/[^\/]+$/,""),rr.getAttribute("Target"))):null;
+        if(nx)[].forEach.call(P(nx).getElementsByTagName("p:sp"),function(sp){
+          var ph=sp.getElementsByTagName("p:ph")[0];
+          if(ph&&ph.getAttribute("type")==="body")notes=notes.concat([].map.call(sp.getElementsByTagName("a:p"),txt).filter(Boolean));
+        });
+      }
+    }catch(e){}
+    var n=chs.length+1,h="<h2>"+n+". "+esc(ttl||"（無標題）")+"</h2>"+body.map(function(x){return"<p>"+esc(x)+"</p>"}).join("");
+    if(notes.length)h+="<hr><p><em>講者備註</em></p>"+notes.map(function(x){return"<p>"+esc(x)+"</p>"}).join("");
+    chs.push({title:n+". "+(ttl||"（無標題）"),html:h});
+  }
+  if(!chs.length)throw new Error("這個 PPTX 沒有可顯示的文字");
+  return{title:title,toc:null,chapters:chs};
+}
+
+/* ===== 舊版 DOC / PPT（僅擷取文字） ===== */
+var NOISE=/Root Entry|WordDocument|SummaryInformation|Microsoft|Times New Roman|Normal\.dot|MS Word|Calibri|Arial|Courier|Cambria|Symbol|Wingdings|Click to edit|Master (title|text)|Second level|Third level|Fourth level|Fifth level|Default Design|Office Theme/i;
+var TOP="的一是不了人我在有他這中大來上國個到說們為子和你地出道也時年得就那要下以生會自著去之過家學對可她裡後小麼心多天而能好都然沒日於起還發成事只作當想看文無開手十用主行方又如前所本見經頭面公同三已老從動兩長知民樣現分將外但身些與高意進把法此實回二理美點月明其種聲全工己話兒者向情部正名定女問力機給等幾很業最間新什打便位因重被走電四第路相神化这来国个说们时会对里后么发动两长样现实点声儿问机给业间电";
+function str(cs){var o="";for(var i=0;i<cs.length;i+=8192)o+=String.fromCharCode.apply(null,cs.slice(i,i+8192));return o}
+function parsePpt(u){
+  var slides=[[]],n=u.length,dv=new DataView(u.buffer,u.byteOffset,u.byteLength);
+  for(var i=0;i+8<n;i++){
+    if(u[i]!==0||u[i+1]!==0)continue;
+    var t=u[i+2]|(u[i+3]<<8);
+    if(t===0x03F3&&dv.getUint32(i+4,true)===20){slides.push([]);i+=7;continue}
+    if(t===0x0FA0||t===0x0FA8){
+      var len=dv.getUint32(i+4,true);
+      if(len>0&&len<200000&&i+8+len<=n){
+        var s="",k;
+        if(t===0x0FA0){for(k=0;k+1<len;k+=2)s+=String.fromCharCode(u[i+8+k]|(u[i+9+k]<<8))}
+        else{for(k=0;k<len;k++)s+=String.fromCharCode(u[i+8+k])}
+        slides[slides.length-1].push(s);i+=7+len;
+      }
+    }
+  }
+  return slides;
+}
+async function loadLegacy(file,kind){
+  var u=new Uint8Array(await file.arrayBuffer()),title=file.name.replace(/\.[^.]+$/,""),chs=[];
+  var clean=function(a){return a.map(function(x){return x.replace(/[\u0000-\u0006\u000E-\u001F]/g,"").trim()}).filter(function(x){return x&&!NOISE.test(x)})};
+  var li=function(a){return a.map(function(x){return"<p>"+esc(x)+"</p>"}).join("")};
+  if(kind==="ppt"){
+    parsePpt(u).forEach(function(texts){
+      var ps=clean(texts.join("\r").split(/[\r\n\v]+/));
+      if(ps.length){var n=chs.length+1;chs.push({title:n+". "+ps[0].slice(0,24),html:"<h2>"+n+". "+esc(ps[0])+"</h2>"+li(ps.slice(1))})}
+    });
+  }else{
+    var n=u.length,used=new Uint8Array(n),found=[],run=0,i,k;
+    for(i=0;i<=n;i++){
+      var c=i<n?u[i]:0;
+      if(c===9||c===10||c===13||(c>=32&&c<127)){run++}
+      else{
+        if(run>=20){
+          var s8=str(Array.prototype.slice.call(u,i-run,i));
+          if((s8.match(/[A-Za-z0-9 ]/g)||[]).length/s8.length>=0.85&&!NOISE.test(s8)){found.push({at:i-run,t:s8});for(k=i-run;k<i;k++)used[k]=1}
+        }
+        run=0;
+      }
+    }
+    var okc=function(c){return c===7||c===9||c===10||c===11||c===13||(c>=32&&c<127)||(c>=0x3000&&c<=0x303F)||(c>=0x3400&&c<=0x9FFF)||(c>=0xFF00&&c<=0xFFEF)||(c>=0x2010&&c<=0x203A)};
+    var take=function(cs,st){
+      var t=str(cs),cj=t.match(/[\u3400-\u9FFF]/g)||[];
+      if(cj.length<8)return;
+      var hit=0;cj.forEach(function(ch){if(TOP.indexOf(ch)>-1)hit++});
+      if(hit/cj.length<0.12)return;
+      found.push({at:st,t:t});for(var q=st;q<st+cs.length*2&&q<n;q++)used[q]=1;
+    };
+    for(var par=0;par<2;par++){
+      var cs=[],st=0;
+      for(var j=par;j<n;j+=2){
+        var w=j+1<n?(u[j]|(u[j+1]<<8)):-1;
+        if(w>=0&&!used[j]&&!used[j+1]&&okc(w)){if(!cs.length)st=j;cs.push(w)}
+        else if(cs.length){take(cs,st);cs=[]}
+      }
+      if(cs.length)take(cs,st);
+    }
+    found.sort(function(a,b){return a.at-b.at});
+    var ps=clean(found.map(function(f){return f.t}).join("\r").split(/[\r\n\v\u0007]+/)).filter(function(x,ix,a){return x!==a[ix-1]});
+    if(ps.length)chs.push({title:title,html:"<h2>"+esc(title)+"</h2>"+li(ps)});
+  }
+  var total=chs.reduce(function(n,c){return n+c.html.length},0);
+  if(!chs.length||total<60)throw new Error("無法擷取這個舊版檔案的文字，請另存為 DOCX 或 PPTX 後再開啟");
+  chs[0].html='<p><em>這是舊版 '+kind.toUpperCase()+' 格式，只擷取了文字，排版、表格與圖片無法顯示，順序也可能有誤。另存為新版格式可得到更完整的內容。</em></p>'+chs[0].html;
+  return{title:title,toc:null,chapters:chs};
+}
+
+/* ===== PDF（擷取文字並重新排版） ===== */
+var PDFV="3.11.174",PDFB="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/"+PDFV+"/";
+function loadScript(u){
+  return new Promise(function(res,rej){
+    var sc=document.createElement("script");sc.src=u;sc.onload=res;
+    sc.onerror=function(){rej(new Error("無法載入 PDF 元件，請檢查網路連線"))};
+    document.head.appendChild(sc);
+  });
+}
+async function loadPdf(file){
+  if(!window.pdfjsLib){
+    await loadScript(PDFB+"pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFB+"pdf.worker.min.js";
+  }
+  var title=file.name.replace(/\.[^.]+$/,""),pdf;
+  try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise}
+  catch(e){throw new Error(e&&e.name==="PasswordException"?"這個 PDF 有密碼保護，無法開啟":"無法讀取這個 PDF")}
+  var N=pdf.numPages,pages=[],chars=0,cjk=/[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF]/;
+  for(var i=1;i<=N;i++){
+    var pg=await pdf.getPage(i),tc=await pg.getTextContent(),lines=[],cur=null;
+    tc.items.forEach(function(it){
+      if(!it.str)return;
+      var y=it.transform[5],h=it.height||Math.abs(it.transform[3])||10;
+      if(cur&&Math.abs(y-cur.y)<h*0.5){cur.t+=it.str}
+      else{cur={y:y,h:h,t:it.str};lines.push(cur)}
+    });
+    var hs=lines.map(function(l){return l.h}).sort(function(a,b){return a-b}),mh=hs.length?hs[hs.length>>1]:10;
+    var maxLen=lines.reduce(function(m,l){return Math.max(m,l.t.length)},0),ps=[],buf="",prev=null;
+    lines.forEach(function(l){
+      var t=l.t.trim();if(!t)return;
+      var brk=prev&&((prev.y-l.y)>mh*1.7||(/[。！？.!?」”]$/.test(prev.t.trim())&&prev.t.length<maxLen*0.6));
+      if(brk&&buf){ps.push(buf);buf=""}
+      buf+=(buf&&!(cjk.test(buf.slice(-1))||cjk.test(t.charAt(0)))?" ":"")+t;
+      prev=l;
+    });
+    if(buf)ps.push(buf);
+    chars+=ps.join("").length;pages.push(ps);
+    if(i%10===0)toast("正在解析 "+i+" / "+N+" 頁");
+  }
+  try{pdf.destroy()}catch(e){}
+  if(chars<30)throw new Error("這個 PDF 沒有可擷取的文字，可能是掃描影像檔，目前不支援 OCR");
+  var starts=[];
+  try{
+    var ol=await pdf.getOutline();
+    if(ol)for(var k=0;k<ol.length;k++){
+      var d=ol[k].dest;if(typeof d==="string")d=await pdf.getDestination(d);
+      if(d&&d[0]!=null){var pi=typeof d[0]==="number"?d[0]:await pdf.getPageIndex(d[0]);starts.push({t:ol[k].title.trim(),p:pi})}
+    }
+  }catch(e){starts=[]}
+  starts.sort(function(a,b){return a.p-b.p});
+  starts=starts.filter(function(x,ix,a){return x.p<N&&(ix===0||x.p!==a[ix-1].p)});
+  if(starts.length<2){starts=[];for(var q=0;q<N;q+=10)starts.push({t:"第 "+(q+1)+"–"+Math.min(q+10,N)+" 頁",p:q})}
+  else if(starts[0].p>0)starts.unshift({t:"前言",p:0});
+  var chs=starts.map(function(st,ix){
+    var end=ix+1<starts.length?starts[ix+1].p:N,h="<h2>"+esc(st.t||title)+"</h2>";
+    for(var pgi=st.p;pgi<end;pgi++)h+=pages[pgi].map(function(x){return"<p>"+esc(x)+"</p>"}).join("");
+    return{title:st.t||title,html:h};
+  });
+  chs[0].html='<p><em>PDF 已擷取為可重排的文字，原有的版面、圖片與表格樣式不會保留。</em></p>'+chs[0].html;
+  return{title:title,toc:null,chapters:chs};
+}
+
+/* ===== 文字索引與搜尋 ===== */
+var TX={};
+function tx(ci){
+  if(TX[ci])return TX[ci];
+  var el=flow.querySelector('.ch[data-i="'+ci+'"]'),nodes=[],t="",n;
+  if(el){var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);while((n=w.nextNode())){nodes.push({n:n,s:t.length});t+=n.nodeValue}}
+  return(TX[ci]={nodes:nodes,t:t});
+}
+function pos(ci,off){
+  var x=tx(ci),lo=0,hi=x.nodes.length-1;
+  while(lo<hi){var m=(lo+hi+1)>>1;if(x.nodes[m].s<=off)lo=m;else hi=m-1}
+  var nd=x.nodes[lo];return{n:nd.n,o:Math.max(0,Math.min(off-nd.s,nd.n.length))};
+}
+function rng(ci,a,b){var A=pos(ci,a),B=pos(ci,b),r=document.createRange();r.setStart(A.n,A.o);r.setEnd(B.n,B.o);return r}
+function pageOf(r){
+  var rc=r.getClientRects()[0]||r.getBoundingClientRect(),fl=flow.getBoundingClientRect().left;
+  return Math.max(0,Math.floor((rc.left-fl+2)/S.step));
+}
+function hl(name,r){try{if(window.CSS&&CSS.highlights&&window.Highlight)CSS.highlights.set(name,new Highlight(r))}catch(e){}}
+function unhl(name){try{if(window.CSS&&CSS.highlights)CSS.highlights.delete(name)}catch(e){}}
+var srT=0;
+function doSearch(){
+  var q=$("#srq").value.trim(),box=$("#srRes");
+  if(!q){box.innerHTML="";return}
+  var ql=q.toLowerCase(),out=[],n=S.book.chapters.length;
+  for(var c=0;c<n&&out.length<200;c++){
+    var t=tx(c).t.toLowerCase(),i=0;
+    while(out.length<200&&(i=t.indexOf(ql,i))>-1){out.push({c:c,o:i});i+=ql.length}
+  }
+  if(!out.length){box.innerHTML='<div class="info">沒有找到符合的內容。</div>';return}
+  box.innerHTML='<div class="info">找到 '+out.length+(out.length>=200?" 筆以上，只顯示前 200 筆":" 筆")+'</div>'+out.map(function(m){
+    var t=tx(m.c).t,a=Math.max(0,m.o-14),pre=t.slice(a,m.o),hit=t.slice(m.o,m.o+q.length),post=t.slice(m.o+q.length,m.o+q.length+24);
+    return'<button class="row" data-c="'+m.c+'" data-o="'+m.o+'" data-l="'+q.length+'"><span>'+esc(pre.replace(/\s+/g," "))+"<mark>"+esc(hit)+"</mark>"+esc(post.replace(/\s+/g," "))+'</span><small>'+esc(S.book.chapters[m.c].title.slice(0,10))+'</small></button>';
+  }).join("");
+}
+$("#srq").oninput=function(){clearTimeout(srT);srT=setTimeout(doSearch,250)};
+$("#tabSr").onclick=function(){tab("sr")};
+$("#srRes").onclick=function(e){
+  var b=e.target.closest(".row");if(!b)return;
+  var c=+b.dataset.c,o=+b.dataset.o,r=rng(c,o,o+(+b.dataset.l));
+  panels(null);bars(false);go(pageOf(r),false);hl("found",r);
+  setTimeout(function(){unhl("found")},6000);
+};
+
+/* ===== 語音朗讀 ===== */
+var T={ci:0,chunks:[],i:0,playing:false,active:false,tok:0},VOICES=[];
+function zr(v){var l=(v.lang||"").replace("_","-").toLowerCase();return l==="zh-tw"?0:l.indexOf("zh-hk")===0?1:l.indexOf("zh")===0?2:l.indexOf("en")===0?4:6}
+function loadVoices(){
+  var sel=$("#voice");
+  if(!window.speechSynthesis){sel.innerHTML='<option value="">此瀏覽器不支援語音朗讀</option>';return}
+  VOICES=speechSynthesis.getVoices().slice().sort(function(a,b){return zr(a)-zr(b)||a.name.localeCompare(b.name)});
+  if(!VOICES.length){sel.innerHTML='<option value="">（沒有可用的語音）</option>';return}
+  sel.innerHTML=VOICES.map(function(v){return'<option value="'+esc(v.voiceURI)+'">'+esc(v.name)+"（"+esc(v.lang)+"）</option>"}).join("");
+  if(!VOICES.some(function(v){return v.voiceURI===cfg.voice}))cfg.voice=VOICES[0].voiceURI;
+  sel.value=cfg.voice;
+}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadVoices;
+function chunks(ci){
+  var t=tx(ci).t,out=[],re=/[^。！？!?；;\n]+[。！？!?；;\n”」]*/g,m;
+  while((m=re.exec(t))){
+    var st=m.index,seg=m[0];
+    while(seg.length>140){
+      var cut=Math.max(seg.lastIndexOf("，",120),seg.lastIndexOf(",",120),seg.lastIndexOf("、",120),seg.lastIndexOf(" ",120));
+      if(cut<40)cut=120;
+      out.push({s:st,e:st+cut+1,t:seg.slice(0,cut+1)});seg=seg.slice(cut+1);st+=cut+1;
+    }
+    if(/[\p{L}\p{N}]/u.test(seg))out.push({s:st,e:st+seg.length,t:seg});
+  }
+  return out;
+}
+function ttsInit(){
+  var c0=chIdx(),n=S.book.chapters.length;
+  for(var ci=c0;ci<n;ci++){
+    var ch=chunks(ci);if(!ch.length)continue;
+    var i=0;
+    if(ci===c0){
+      var lo=0,hi=ch.length;
+      while(lo<hi){var m=(lo+hi)>>1;if(pageOf(rng(ci,ch[m].s,ch[m].s+1))>=S.page)hi=m;else lo=m+1}
+      i=lo;if(i>=ch.length)continue;
+    }
+    T.ci=ci;T.chunks=ch;T.i=i;return true;
+  }
+  return false;
+}
+function pui(){
+  $("#tpPlay").textContent=T.playing?"暫停":"播放";
+  $("#bListen").classList.toggle("on",T.playing);
+  if(!T.active)$("#now").textContent="按下播放，從目前這一頁開始朗讀。";
+}
+function speakCur(){
+  var tok=++T.tok;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(T.i>=T.chunks.length){
+    var nx=T.ci+1,n=S.book.chapters.length,ch=[];
+    while(nx<n&&!(ch=chunks(nx)).length)nx++;
+    if(nx>=n){ttsStop();toast("已朗讀完畢");return}
+    T.ci=nx;T.chunks=ch;T.i=0;
+  }
+  var c=T.chunks[T.i],u=new SpeechSynthesisUtterance(c.t);
+  var v=VOICES.find(function(x){return x.voiceURI===cfg.voice});
+  if(v){u.voice=v;u.lang=v.lang}else u.lang="zh-TW";
+  u.rate=+cfg.rate;u.pitch=+cfg.pitch;u.volume=cfg.tvol/100;
+  u.onend=function(){if(tok===T.tok&&T.playing){T.i++;speakCur()}};
+  u.onerror=function(e){if(tok===T.tok&&e.error!=="interrupted"&&e.error!=="canceled"){ttsStop();toast("語音播放失敗，請換一個語音再試")}};
+  markCur();
+  setTimeout(function(){if(tok===T.tok)speechSynthesis.speak(u)},40);
+}
+function markCur(){
+  var c=T.chunks[T.i];if(!c)return;
+  $("#now").textContent=c.t.trim();
+  try{var r=rng(T.ci,c.s,c.e);hl("spoken",r);var pg=pageOf(r);if(pg!==S.page)go(pg,true)}catch(e){}
+}
+function ttsPlay(fromPage){
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){toast("這個瀏覽器不支援語音朗讀");return}
+  if(!T.active||fromPage){
+    speechSynthesis.cancel();
+    if(!ttsInit()){toast("這一頁之後沒有可朗讀的文字");return}
+    T.active=true;
+  }
+  T.playing=true;speakCur();pui();
+}
+function ttsPause(){T.playing=false;++T.tok;if(window.speechSynthesis)speechSynthesis.cancel();pui()}
+function ttsStop(){
+  T.playing=false;T.active=false;++T.tok;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  unhl("spoken");pui();
+}
+function ttsRestart(){if(T.playing)speakCur()}
+function ttsStep(d){
+  if(!T.active){ttsPlay(true);return}
+  T.i=Math.max(0,T.i+d);
+  if(T.playing)speakCur();else markCur();
+}
+$("#bListen").onclick=function(){panels("p");loadVoices()};
+$("#plClose").onclick=function(){panels(null)};
+$("#voice").onchange=function(){cfg.voice=this.value;applyCfg();ttsRestart()};
+[["rate","rate"],["pitch","pitch"],["tvol","tvol"]].forEach(function(a){
+  var el=$("#"+a[0]);
+  el.oninput=function(){cfg[a[1]]=+el.value;applyCfg()};
+  el.onchange=ttsRestart;
+});
+$("#mvol").oninput=function(e){cfg.mvol=+e.target.value;applyCfg()};
+
+/* ===== 背景音樂 ===== */
+var AC=null,MG=null,mus={nodes:[],timer:0},aud=null,plist=[],pli=0;
+function ac(){
+  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=cfg.mvol/100*0.7;MG.connect(AC.destination)}
+  if(AC.state==="suspended")AC.resume();
+  return AC;
+}
+function nbuf(kind){
+  var c=ac(),len=c.sampleRate*3,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0),i,w,last=0,b0=0,b1=0,b2=0,mx=0.0001;
+  for(i=0;i<len;i++){
+    w=Math.random()*2-1;
+    if(kind==="brown"){last=(last+0.02*w)/1.02;d[i]=last}
+    else{b0=0.99765*b0+w*0.099046;b1=0.963*b1+w*0.2965164;b2=0.57*b2+w*1.0526913;d[i]=b0+b1+b2+w*0.1848}
+    mx=Math.max(mx,Math.abs(d[i]));
+  }
+  for(i=0;i<len;i++)d[i]=d[i]/mx*0.6;
+  return b;
+}
+function stopMusic(){
+  mus.nodes.forEach(function(n){try{if(n.stop)n.stop()}catch(e){}try{n.disconnect()}catch(e){}});
+  mus.nodes=[];clearInterval(mus.timer);
+  if(aud)aud.pause();
+}
+function startMusic(){
+  stopMusic();
+  var k=cfg.music;if(k==="off")return;
+  if(k==="file"){playFile();return}
+  var c=ac(),out=c.createGain();out.connect(MG);mus.nodes.push(out);
+  var add=function(n){mus.nodes.push(n);return n};
+  var src=function(kind){var n=add(c.createBufferSource());n.buffer=nbuf(kind);n.loop=true;return n};
+  var flt=function(type,f){var n=add(c.createBiquadFilter());n.type=type;n.frequency.value=f;return n};
+  if(k==="rain"){
+    var a=src("pink"),hp=flt("highpass",700),lp=flt("lowpass",7000);
+    a.connect(hp);hp.connect(lp);lp.connect(out);a.start();
+    var b=src("brown"),l2=flt("lowpass",350),g2=add(c.createGain());
+    g2.gain.value=0.5;b.connect(l2);l2.connect(g2);g2.connect(out);b.start();
+  }else if(k==="sea"){
+    var s1=src("brown"),l3=flt("lowpass",800),sg=add(c.createGain()),o=add(c.createOscillator()),lg=add(c.createGain());
+    sg.gain.value=0.45;o.frequency.value=0.09;lg.gain.value=0.3;
+    s1.connect(l3);l3.connect(sg);sg.connect(out);o.connect(lg);lg.connect(sg.gain);s1.start();o.start();
+  }else if(k==="white"){
+    var s2=src("pink"),l4=flt("lowpass",4500);s2.connect(l4);l4.connect(out);s2.start();
+  }else if(k==="chord"){
+    var P=[[220,261.63,329.63],[174.61,220,261.63],[261.63,329.63,392],[196,246.94,293.66]];
+    var oc=[0,1,2,3].map(function(){var n=add(c.createOscillator());n.type="triangle";n.start();return n});
+    var lf=flt("lowpass",900),cg=add(c.createGain()),step=0;
+    cg.gain.value=0.14;oc.forEach(function(n){n.connect(lf)});lf.connect(cg);cg.connect(out);
+    var nextChord=function(){
+      var ch=P[step%P.length],t=c.currentTime;step++;
+      oc[0].frequency.setTargetAtTime(ch[0]/2,t,1.2);
+      for(var q=0;q<3;q++)oc[q+1].frequency.setTargetAtTime(ch[q],t,1.2);
+    };
+    nextChord();mus.timer=setInterval(nextChord,9000);
+  }
+}
+function playFile(){
+  if(!plist.length){$("#mfile").click();return}
+  if(!aud){aud=new Audio();aud.onended=function(){pli=(pli+1)%plist.length;playFile()}}
+  aud.src=plist[pli].url;aud.volume=cfg.mvol/100;
+  aud.play().catch(function(){toast("無法播放這個音訊檔")});
+  $("#mName").textContent=plist[pli].name;
+}
+$("#mfile").onchange=function(e){
+  plist=[].map.call(e.target.files,function(f){return{name:f.name,url:URL.createObjectURL(f)}});
+  pli=0;e.target.value="";
+  if(plist.length){cfg.music="file";applyCfg();startMusic()}
+};
+$("#mPick").onclick=function(){$("#mfile").click()};
+$("#mNext").onclick=function(){if(plist.length>1){pli=(pli+1)%plist.length;if(cfg.music==="file")playFile();else $("#mName").textContent=plist[pli].name}};
+
+/* ===== 省電聆聽 ===== */
+var WL=null;
+async function wake(on){
+  try{
+    if(on&&navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",function(){WL=null})}
+    else if(!on&&WL){await WL.release();WL=null}
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&cfg.listen==="1")wake(true)});
+function listenSwitch(was,on){
+  if(on&&!was){cfg.lp={save:cfg.save,dim:cfg.dim};cfg.save="1";cfg.dim=Math.max(cfg.dim,50)}
+  else if(!on&&was&&cfg.lp){cfg.save=cfg.lp.save;cfg.dim=cfg.lp.dim;cfg.lp=null}
+  wake(on);
+}
+$("#player").onclick=function(e){
+  var b=e.target.closest("button");if(!b)return;
+  var id=b.id;
+  if(id==="tpPlay"){T.playing?ttsPause():ttsPlay(false);return}
+  if(id==="tpStop"){ttsStop();return}
+  if(id==="tpPrev"){ttsStep(-1);return}
+  if(id==="tpNext"){ttsStep(1);return}
+  var g=b.parentElement;
+  if(g.classList.contains("seg")){
+    var k=g.dataset.k,was=cfg.listen==="1";
+    cfg[k]=b.dataset.v;
+    if(k==="listen")listenSwitch(was,cfg.listen==="1");
+    applyCfg();
+    if(k==="music")startMusic();
+  }
+};
+
+/* ===== 書架與省電的事件 ===== */
+$("#bShelf").onclick=function(){showShelf(true)};
+$("#shClose").onclick=function(){showShelf(false)};
+$("#shOpen").onclick=function(){$("#file").click()};
+$("#shEdit").onclick=function(){var r=$("#rack"),on=!r.classList.contains("edit");r.classList.toggle("edit",on);this.setAttribute("aria-pressed",String(on))};
+$("#rack").onclick=function(e){
+  var rm=e.target.closest("[data-rm]"),op=e.target.closest("[data-open]");
+  if(rm){removeBook(rm.dataset.rm);return}
+  if(op&&!this.classList.contains("edit"))openFromShelf(op.dataset.open);
+};
+$("#dim").oninput=function(e){cfg.dim=+e.target.value;applyCfg()};
+window.addEventListener("resize",function(){if(!$("#shelf").hidden)renderShelf()});
+
+cfg.music="off";applyCfg();tab("toc");loadVoices();
+var spl=$("#splash"),spT=setTimeout(closeSplash,2200);
+function closeSplash(){clearTimeout(spT);if(spl.hidden)return;spl.style.opacity=0;setTimeout(function(){spl.hidden=true},420)}
+$("#spGo").onclick=closeSplash;spl.onclick=closeSplash;
+if(cfg.listen==="1")wake(true);
+if(navigator.getBattery){
+  navigator.getBattery().then(function(bt){
+    var f=function(){lowBat=bt.level<=0.2&&!bt.charging;applyCfg()};
+    bt.addEventListener("levelchange",f);bt.addEventListener("chargingchange",f);f();
+  }).catch(function(){});
+}
+(async function(){
+  var list=store.get("moye:shelf",[]).map(function(m){return{id:m.id,t:store.get("moye:pos:"+m.id,{}).t||0}}).sort(function(a,b){return b.t-a.t});
+  var last=list[0];
+  if(last&&last.id!=="sample"){
+    try{
+      var rec=await dbOp("books","readonly",function(s){return s.get(last.id)});
+      if(rec){rec._saved=true;setBook(rec);return}
+    }catch(e){}
+  }
+  setBook(SAMPLE);
+})();
+})();
+</script>
+</body>
+</html>
