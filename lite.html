@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>多看 / Kindle 3 / Apple Books 多格式閱讀器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --bg-color: #F4ECD8;
+    --text-color: #3B3022;
+    --ui-bg: rgba(244, 236, 216, 0.96);
+    --ui-border: #DCD0B8;
+    --ui-text: #4A3E2D;
+    --accent: #C85A32;
+    --meta-text: #8C7D6B;
+    --font-size: 18px;
+    --line-height: 1.8;
+    --font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    --page-transition: transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    --ui-radius: 6px;
+  }
+
+  [data-theme="light"] {
+    --bg-color: #FFFFFF; --text-color: #1D1D1F;
+    --ui-bg: rgba(255, 255, 255, 0.88); --ui-border: rgba(0,0,0,0.08);
+    --ui-text: #1D1D1F; --meta-text: #86868B;
+  }
+  [data-theme="green"] {
+    --bg-color: #DCE8D5; --text-color: #2C3A26;
+    --ui-bg: rgba(220, 232, 213, 0.92); --ui-border: #C2D4B8;
+    --ui-text: #2C3A26; --meta-text: #687A60;
+  }
+  [data-theme="dark"] {
+    --bg-color: #1C1C1E; --text-color: #E5E5EA;
+    --ui-bg: rgba(44, 44, 46, 0.88); --ui-border: rgba(255,255,255,0.12);
+    --ui-text: #F2F2F7; --meta-text: #8E8E93;
+  }
+
+  /* Kindle 3 墨水屏 */
+  body[data-ui="kindle3"] {
+    --bg-color: #EAE9E4; --text-color: #1E1E1E;
+    --ui-bg: #EAE9E4; --ui-border: #1E1E1E;
+    --ui-text: #1E1E1E; --accent: #000000;
+    --meta-text: #333333; --page-transition: none; --ui-radius: 0px;
+  }
+
+  /* Apple Books 介面風格 */
+  body[data-ui="applebooks"] {
+    --accent: #007AFF;
+    --ui-radius: 16px;
+  }
+  body[data-ui="applebooks"][data-theme="sepia"] {
+    --bg-color: #F8F1E3; --text-color: #38332B;
+    --ui-bg: rgba(248, 241, 227, 0.85); --ui-border: rgba(0,0,0,0.08);
+    --ui-text: #1D1D1F; --meta-text: #8E877A;
+  }
+  body[data-ui="applebooks"][data-theme="dark"] {
+    --accent: #0A84FF;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body, html {
+    width: 100%; height: 100%; overflow: hidden;
+    background-color: var(--bg-color); color: var(--text-color);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  body[data-ui="kindle3"], body[data-ui="kindle3"] * {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important;
+  }
+
+  #reader-container { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+
+  .page-header, .page-footer {
+    height: 36px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--meta-text); user-select: none; z-index: 1;
+  }
+  body[data-ui="applebooks"] .page-header {
+    height: 44px; font-size: 12px; justify-content: center; letter-spacing: 0.02em;
+  }
+  body[data-ui="applebooks"] .page-header > span:last-child { display: none; }
+  body[data-ui="applebooks"] .page-footer { height: 42px; justify-content: center; }
+  body[data-ui="applebooks"] #footer-left { display: none; }
+
+  body[data-ui="kindle3"] .page-header {
+    height: 30px; border-bottom: 1.5px solid #333; margin: 0 20px; padding: 0 4px; font-size: 11px;
+  }
+  .kindle-battery { display: none; align-items: center; gap: 6px; }
+  body[data-ui="kindle3"] .kindle-battery { display: inline-flex; }
+  .bat-icon { width: 18px; height: 9px; border: 1px solid #1E1E1E; padding: 1px; position: relative; display: inline-flex; }
+  .bat-icon::after { content: ""; position: absolute; right: -3px; top: 2px; width: 2px; height: 3px; background: #1E1E1E; }
+  .bat-fill { width: 80%; height: 100%; background: #1E1E1E; }
+
+  body[data-ui="kindle3"] .page-footer {
+    height: 38px; margin: 0 20px; padding: 0 4px; flex-direction: column; justify-content: center; gap: 4px;
+    font-family: "Courier New", monospace; font-size: 11px;
+  }
+  .kindle-progress-bar { display: none; width: 100%; height: 4px; border: 1px solid #1E1E1E; background: transparent; }
+  body[data-ui="kindle3"] .kindle-progress-bar { display: block; }
+  .kindle-progress-fill { height: 100%; background: #1E1E1E; width: 0%; }
+  .footer-meta-row { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+  body[data-ui="applebooks"] .footer-meta-row { justify-content: center; }
+
+  #content-viewport { flex: 1; width: 100%; overflow: hidden; position: relative; cursor: pointer; }
+  #book-content {
+    height: 100%; padding: 8px 24px;
+    font-family: var(--font-family); font-size: var(--font-size); line-height: var(--line-height);
+    text-align: justify; word-break: break-word; user-select: none;
+  }
+  #book-content h2 {
+    font-size: 1.4em; margin: 0.6em 0 1em 0; color: var(--text-color); font-weight: bold;
+    border-bottom: 1px solid var(--ui-border); padding-bottom: 0.4em;
+  }
+  body[data-ui="applebooks"] #book-content h2 { border-bottom: none; font-size: 1.55em; }
+  #book-content p { text-indent: 2em; margin-bottom: 0.9em; }
+
+  .mode-pdf #content-viewport { overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .mode-pdf #book-content { height: auto; padding: 0; transform: none !important; display: flex; justify-content: center; }
+  #pdf-canvas { max-width: 100%; max-height: 100%; border: 1px solid var(--ui-border); background: #fff; }
+  body[data-ui="kindle3"] #pdf-canvas { filter: grayscale(100%) contrast(1.15); }
+
+  .slide-box {
+    border: 1px solid var(--ui-border); border-radius: var(--ui-radius);
+    padding: 24px; margin-top: 8px; background: rgba(255,255,255,0.25);
+  }
+  body[data-ui="kindle3"] .slide-box { background: transparent; border: 2px solid #1E1E1E; }
+  .slide-box li { margin-left: 1.5em; margin-bottom: 0.6em; }
+
+  .mode-page #content-viewport { overflow: hidden; }
+  .mode-page #book-content { column-gap: 48px; column-fill: auto; transition: var(--page-transition); }
+  @media (min-width: 900px) {
+    .mode-page #book-content { column-count: 2; padding: 12px 60px; column-gap: 80px; }
+    .page-header, .page-footer { padding: 0 60px; }
+  }
+  @media (max-width: 899px) {
+    .mode-page #book-content { column-count: 1; padding: 8px 22px; }
+  }
+  .mode-scroll #content-viewport { overflow-y: auto; scroll-behavior: smooth; }
+  .mode-scroll #book-content { height: auto; max-width: 780px; margin: 0 auto; padding: 16px 24px 60px 24px; transform: none !important; }
+
+  #touch-zones { position: absolute; inset: 0; display: flex; z-index: 2; pointer-events: none; }
+  .zone { flex: 1; height: 100%; pointer-events: auto; }
+  .zone-center { flex: 1.1; }
+
+  .toolbar {
+    position: fixed; left: 0; right: 0; background: var(--ui-bg);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-color: var(--ui-border); color: var(--ui-text); z-index: 20;
+    transition: transform 0.25s ease, opacity 0.25s ease; box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  body[data-ui="kindle3"] .toolbar { border-width: 2px; transition: none; }
+  #top-bar {
+    top: 0; height: 54px; border-bottom: 1px solid var(--ui-border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+    transform: translateY(-100%); opacity: 0;
+  }
+  #bottom-bar {
+    bottom: 0; border-top: 1px solid var(--ui-border); padding: 12px 16px 16px 16px;
+    transform: translateY(100%); opacity: 0;
+  }
+  /* Apple Books 懸浮圓角膠囊工具列 */
+  body[data-ui="applebooks"] #top-bar {
+    top: 12px; left: 16px; right: 16px; max-width: 680px; margin: 0 auto;
+    border-radius: 999px; border: 1px solid var(--ui-border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
+  body[data-ui="applebooks"] #bottom-bar {
+    bottom: 16px; left: 16px; right: 16px; max-width: 680px; margin: 0 auto;
+    border-radius: 24px; border: 1px solid var(--ui-border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  }
+  .menu-open #top-bar, .menu-open #bottom-bar { transform: translateY(0); opacity: 1; }
+
+  .bar-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  .icon-btn {
+    background: none; border: none; color: var(--ui-text); font-size: 14px; padding: 6px 10px;
+    border-radius: var(--ui-radius); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .icon-btn:hover { background: rgba(128,128,128,0.14); }
+  body[data-ui="kindle3"] .icon-btn:hover { background: #1E1E1E; color: #EAE9E4; }
+
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 13px; }
+  .progress-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .bottom-actions { display: flex; justify-content: space-around; align-items: center; }
+
+  #floating-gear {
+    position: fixed; right: 16px; bottom: 48px; z-index: 15;
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid var(--ui-border); background: var(--ui-bg);
+    backdrop-filter: blur(12px); color: var(--ui-text); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+  }
+  body[data-ui="kindle3"] #floating-gear { border-radius: 0; border: 2px solid #1E1E1E; box-shadow: none; }
+
+  #settings-panel {
+    position: fixed; bottom: 0; left: 0; right: 0; background: var(--ui-bg);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border-top: 1px solid var(--ui-border); padding: 18px 20px 24px 20px; z-index: 30;
+    transform: translateY(100%); transition: transform 0.25s ease; color: var(--ui-text);
+  }
+  body[data-ui="applebooks"] #settings-panel {
+    left: 12px; right: 12px; bottom: 12px; max-width: 520px; margin: 0 auto;
+    border-radius: 24px; border: 1px solid var(--ui-border);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+  }
+  body[data-ui="kindle3"] #settings-panel { border-top: 2px solid #1E1E1E; transition: none; }
+  #settings-panel.show { transform: translateY(0); }
+
+  .setting-row { display: flex; align-items: center; margin-bottom: 14px; gap: 10px; font-size: 13px; }
+  .setting-row:last-child { margin-bottom: 0; }
+  .setting-label { width: 52px; color: var(--meta-text); flex-shrink: 0; }
+  .btn-group { display: flex; flex: 1; gap: 6px; }
+  .pill-btn {
+    flex: 1; padding: 7px 6px; border: 1px solid var(--ui-border);
+    background: transparent; color: var(--ui-text); border-radius: 10px; font-size: 12px; cursor: pointer;
+  }
+  body[data-ui="kindle3"] .pill-btn { border-radius: 0; }
+  .pill-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  body[data-ui="kindle3"] .pill-btn.active { background: #1E1E1E; color: #EAE9E4; }
+  body[data-ui="applebooks"] .pill-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .theme-dot { flex: 1; height: 30px; border-radius: 15px; border: 2px solid var(--ui-border); cursor: pointer; }
+  .theme-dot.active { border-color: var(--accent); transform: scale(1.04); }
+  body[data-ui="kindle3"] #theme-row { opacity: 0.4; pointer-events: none; }
+
+  #toc-drawer {
+    position: fixed; top: 0; bottom: 0; left: 0; width: 300px; max-width: 82%;
+    background: var(--ui-bg); backdrop-filter: blur(20px);
+    border-right: 1px solid var(--ui-border); z-index: 40;
+    transform: translateX(-100%); transition: transform 0.25s ease; display: flex; flex-direction: column; color: var(--ui-text);
+  }
+  body[data-ui="kindle3"] #toc-drawer { border-right: 2px solid #1E1E1E; transition: none; }
+  #toc-drawer.show { transform: translateX(0); }
+  .toc-header { padding: 16px 20px; font-weight: bold; font-size: 16px; border-bottom: 1px solid var(--ui-border); display: flex; justify-content: space-between; align-items: center; }
+  .toc-list { flex: 1; overflow-y: auto; list-style: none; }
+  .toc-list li { padding: 14px 20px; font-size: 14px; border-bottom: 1px solid rgba(128,128,128,0.12); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc-list li.active { color: var(--accent); font-weight: 600; }
+  body[data-ui="kindle3"] .toc-list li.active { background: #1E1E1E; color: #EAE9E4; }
+
+  #overlay-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.28); z-index: 25; display: none; }
+  #overlay-mask.show { display: block; }
+  #file-input { display: none; }
+</style>
+</head>
+<body class="mode-page menu-open" data-theme="sepia" data-ui="applebooks">
+
+<div id="reader-container">
+  <div class="page-header">
+    <span id="header-chapter">第一章 多格式與三介面閱讀</span>
+    <span style="display:flex;align-items:center;gap:10px;">
+      <span id="header-book">沉浸式閱讀指南</span>
+      <span class="kindle-battery"><span class="bat-icon"><span class="bat-fill"></span></span></span>
+    </span>
+  </div>
+
+  <div id="content-viewport">
+    <div id="book-content"></div>
+    <div id="touch-zones">
+      <div class="zone" id="zone-prev" title="上一頁"></div>
+      <div class="zone zone-center" id="zone-menu" title="顯示/隱藏選單"></div>
+      <div class="zone" id="zone-next" title="下一頁"></div>
+    </div>
+  </div>
+
+  <div class="page-footer">
+    <div class="kindle-progress-bar"><div class="kindle-progress-fill" id="kindle-progress-fill"></div></div>
+    <div class="footer-meta-row">
+      <span id="footer-left">12:00</span>
+      <span id="footer-right">1 / 1</span>
+    </div>
+  </div>
+</div>
+
+<button id="floating-gear" title="開啟/關閉工具列" onclick="document.body.classList.toggle('menu-open')">⚙</button>
+
+<div id="top-bar" class="toolbar">
+  <div class="bar-title" id="top-book-title">沉浸式閱讀指南</div>
+  <div>
+    <button class="icon-btn" id="btn-import">📂 匯入檔案</button>
+    <input type="file" id="file-input" accept=".txt,.epub,.pdf,.pptx,.ppt">
+  </div>
+</div>
+
+<div id="bottom-bar" class="toolbar">
+  <div class="progress-row">
+    <button class="icon-btn" id="btn-prev-ch">上一章/頁</button>
+    <input type="range" id="progress-slider" min="0" max="100" value="0">
+    <button class="icon-btn" id="btn-next-ch">下一章/頁</button>
+  </div>
+  <div class="bottom-actions">
+    <button class="icon-btn" id="btn-toc">📑 目錄</button>
+    <button class="icon-btn" id="btn-mode">🔄 翻頁模式</button>
+    <button class="icon-btn" id="btn-settings">Aa 排版</button>
+  </div>
+</div>
+
+<div id="settings-panel">
+  <div class="setting-row">
+    <span class="setting-label">介面</span>
+    <div class="btn-group">
+      <button class="pill-btn" data-ui-mode="duokan">多看</button>
+      <button class="pill-btn" data-ui-mode="kindle3">Kindle 3</button>
+      <button class="pill-btn active" data-ui-mode="applebooks">Apple Books</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">PDF畫質</span>
+    <div class="btn-group">
+      <button class="pill-btn active" data-pdf-q="normal">標準高畫質</button>
+      <button class="pill-btn" data-pdf-q="low">低畫素省電 (65%)</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">字級</span>
+    <div class="btn-group">
+      <button class="pill-btn" id="font-dec">A-</button>
+      <span id="font-size-val" style="display:flex;align-items:center;font-weight:bold;padding:0 6px;">18</span>
+      <button class="pill-btn" id="font-inc">A+</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">字體</span>
+    <div class="btn-group">
+      <button class="pill-btn active" data-font="serif">明體 / 宋體</button>
+      <button class="pill-btn" data-font="sans">黑體 / 無襯線</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <span class="setting-label">行距</span>
+    <div class="btn-group">
+      <button class="pill-btn" data-lh="1.5">緊湊</button>
+      <button class="pill-btn active" data-lh="1.8">適中</button>
+      <button class="pill-btn" data-lh="2.2">寬鬆</button>
+    </div>
+  </div>
+  <div class="setting-row" id="theme-row">
+    <span class="setting-label">背景</span>
+    <div class="btn-group">
+      <div class="theme-dot" data-set-theme="light" style="background:#FFFFFF;" title="純白"></div>
+      <div class="theme-dot active" data-set-theme="sepia" style="background:#F8F1E3;" title="暖紙"></div>
+      <div class="theme-dot" data-set-theme="green" style="background:#DCE8D5;" title="護眼綠"></div>
+      <div class="theme-dot" data-set-theme="dark" style="background:#1C1C1E;" title="夜間黑"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toc-drawer">
+  <div class="toc-header"><span>目錄 / 頁面</span><button class="icon-btn" id="btn-close-toc">✕</button></div>
+  <ul class="toc-list" id="toc-list"></ul>
+</div>
+<div id="overlay-mask"></div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  let docType = 'text';
+  let pdfDoc = null;
+  let pdfTotalPages = 1;
+
+  let bookData = {
+    title: "沉浸式閱讀指南",
+    chapters: [
+      { title: "第一章 多格式與三介面閱讀", content: ["本閱讀器現已支援 **Apple Books**、**多看經典** 與 **Kindle 3 墨水屏** 三種介面切換。", "支援匯入 TXT、EPUB、PDF 與 PPTX 檔案。點擊「Aa 排版」中的「PDF畫質」可切換「低畫素省電」，減少手機 GPU 解碼負擔與發熱。"] }
+    ]
+  };
+
+  let state = {
+    ui: 'applebooks', pdfLowPower: false, chapterIndex: 0, pageIndex: 0, totalPages: 1,
+    fontSize: 18, lineHeight: 1.8, fontFamily: 'serif', theme: 'sepia', mode: 'page'
+  };
+
+  const els = {
+    body: document.body, viewport: document.getElementById('content-viewport'), content: document.getElementById('book-content'),
+    headerCh: document.getElementById('header-chapter'), headerBook: document.getElementById('header-book'),
+    topTitle: document.getElementById('top-book-title'), footerLeft: document.getElementById('footer-left'),
+    footerRight: document.getElementById('footer-right'), kindleFill: document.getElementById('kindle-progress-fill'),
+    slider: document.getElementById('progress-slider'), tocList: document.getElementById('toc-list'),
+    tocDrawer: document.getElementById('toc-drawer'), settings: document.getElementById('settings-panel'),
+    mask: document.getElementById('overlay-mask'), fontSizeVal: document.getElementById('font-size-val'),
+    btnMode: document.getElementById('btn-mode')
+  };
+
+  function updateClock() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  }
+
+  function applyStyles() {
+    els.body.setAttribute('data-ui', state.ui);
+    els.body.setAttribute('data-theme', state.theme);
+    const modeClass = docType === 'pdf' ? 'mode-pdf' : `mode-${state.mode}`;
+    const menuClass = els.body.classList.contains('menu-open') ? 'menu-open' : '';
+    els.body.className = `${modeClass} ${menuClass}`.trim();
+
+    document.documentElement.style.setProperty('--font-size', `${state.fontSize}px`);
+    document.documentElement.style.setProperty('--line-height', state.lineHeight);
+    document.documentElement.style.setProperty('--font-family',
+      state.fontFamily === 'serif' ? '"Noto Serif TC", "Songti TC", serif' : '"PingFang TC", "Microsoft JhengHei", sans-serif'
+    );
+
+    els.fontSizeVal.textContent = state.fontSize;
+    els.btnMode.textContent = state.mode === 'page' ? '🔄 翻頁模式' : '↕️ 捲動模式';
+    document.querySelectorAll('[data-ui-mode]').forEach(b => b.classList.toggle('active', b.dataset.uiMode === state.ui));
+    document.querySelectorAll('[data-pdf-q]').forEach(b => b.classList.toggle('active', (b.dataset.pdfQ === 'low') === state.pdfLowPower));
+    document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', d.dataset.setTheme === state.theme));
+    document.querySelectorAll('[data-font]').forEach(b => b.classList.toggle('active', b.dataset.font === state.fontFamily));
+    document.querySelectorAll('[data-lh]').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.lh) === state.lineHeight));
+
+    if (docType === 'pdf') renderPdfPage(state.chapterIndex + 1);
+    else setTimeout(recalculatePages, 50);
+  }
+
+  async function renderPdfPage(pageNum) {
+    if (!pdfDoc) return;
+    pageNum = Math.max(1, Math.min(pdfTotalPages, pageNum));
+    state.chapterIndex = pageNum - 1;
+    const page = await pdfDoc.getPage(pageNum);
+    const baseViewport = page.getViewport({ scale: 1 });
+    let scale = Math.min((els.viewport.clientWidth - 32) / baseViewport.width, (els.viewport.clientHeight - 24) / baseViewport.height, 1.8);
+    if (state.pdfLowPower) scale *= 0.65; // 低畫素省電渲染
+    const viewport = page.getViewport({ scale: Math.max(0.35, scale) });
+
+    els.content.innerHTML = '<canvas id="pdf-canvas"></canvas>';
+    const canvas = document.getElementById('pdf-canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+    els.headerCh.textContent = `第 ${pageNum} 頁 / 共 ${pdfTotalPages} 頁${state.pdfLowPower ? '（省電低畫素）' : ''}`;
+    renderTOC();
+    updateFooter();
+  }
+
+  function renderChapter(index, goToEnd = false) {
+    if (docType === 'pdf') return renderPdfPage(index + 1);
+    if (index < 0 || index >= bookData.chapters.length) return;
+    state.chapterIndex = index;
+    const ch = bookData.chapters[index];
+    els.headerCh.textContent = ch.title;
+    els.headerBook.textContent = bookData.title;
+    els.topTitle.textContent = bookData.title;
+
+    if (docType === 'pptx') {
+      const items = ch.content.map(line => `<li>${line}</li>`).join('');
+      els.content.innerHTML = `<h2>${ch.title}</h2><div class="slide-box"><ul>${items || '<li>（此投影片無純文字內容）</li>'}</ul></div>`;
+    } else {
+      els.content.innerHTML = `<h2>${ch.title}</h2>` + ch.content.map(p => `<p>${p}</p>`).join('');
+    }
+    renderTOC();
+    if (state.mode === 'scroll') { els.viewport.scrollTop = 0; state.pageIndex = 0; updateFooter(); }
+    else setTimeout(() => recalculatePages(goToEnd), 30);
+  }
+
+  function recalculatePages(goToEnd = false) {
+    if (docType === 'pdf' || state.mode === 'scroll') { els.content.style.transform = 'none'; updateFooter(); return; }
+    const vw = els.viewport.clientWidth;
+    state.totalPages = Math.max(1, Math.round(els.content.scrollWidth / vw));
+    if (goToEnd) state.pageIndex = state.totalPages - 1;
+    state.pageIndex = Math.max(0, Math.min(state.totalPages - 1, state.pageIndex));
+    els.content.style.transform = `translateX(-${state.pageIndex * vw}px)`;
+    updateFooter();
+  }
+
+  function updateFooter() {
+    const total = docType === 'pdf' ? pdfTotalPages : bookData.chapters.length;
+    const pct = Math.min(100, Math.round(((state.chapterIndex + 1) / Math.max(1, total)) * 100));
+    els.slider.value = pct;
+    els.kindleFill.style.width = `${pct}%`;
+
+    if (state.ui === 'kindle3') {
+      const totalLoc = Math.max(100, total * 120);
+      const loc = Math.max(1, Math.round((pct / 100) * totalLoc));
+      els.footerLeft.textContent = `Location ${loc} of ${totalLoc}`;
+      els.footerRight.textContent = `${pct}%`;
+    } else if (state.ui === 'applebooks') {
+      els.footerRight.textContent = `${state.chapterIndex + 1} / ${total}`;
+    } else {
+      els.footerLeft.textContent = updateClock();
+      els.footerRight.textContent = docType === 'pdf' ? `PDF ${state.chapterIndex + 1} / ${total}` : `章節 ${state.chapterIndex + 1} / ${total}`;
+    }
+  }
+
+  function renderTOC() {
+    const total = docType === 'pdf' ? pdfTotalPages : bookData.chapters.length;
+    if (docType === 'pdf') {
+      els.tocList.innerHTML = Array.from({ length: total }, (_, i) =>
+        `<li class="${i === state.chapterIndex ? 'active' : ''}" data-idx="${i}">第 ${i + 1} 頁</li>`
+      ).join('');
+      return;
+    }
+    els.tocList.innerHTML = bookData.chapters.map((ch, idx) =>
+      `<li class="${idx === state.chapterIndex ? 'active' : ''}" data-idx="${idx}">${ch.title}</li>`
+    ).join('');
+  }
+
+  function nextPage() {
+    if (docType === 'pdf') return renderPdfPage(state.chapterIndex + 2);
+    if (state.mode === 'scroll') return renderChapter(state.chapterIndex + 1);
+    if (state.pageIndex < state.totalPages - 1) {
+      state.pageIndex++; els.content.style.transform = `translateX(-${state.pageIndex * els.viewport.clientWidth}px)`; updateFooter();
+    } else if (state.chapterIndex < bookData.chapters.length - 1) renderChapter(state.chapterIndex + 1);
+  }
+
+  function prevPage() {
+    if (docType === 'pdf') return renderPdfPage(state.chapterIndex);
+    if (state.mode === 'scroll') return renderChapter(state.chapterIndex - 1);
+    if (state.pageIndex > 0) {
+      state.pageIndex--; els.content.style.transform = `translateX(-${state.pageIndex * els.viewport.clientWidth}px)`; updateFooter();
+    } else if (state.chapterIndex > 0) renderChapter(state.chapterIndex - 1, true);
+  }
+
+  function closeAllPanels() {
+    els.settings.classList.remove('show'); els.tocDrawer.classList.remove('show'); els.mask.classList.remove('show');
+  }
+
+  async function parseEpub(file) {
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const containerXml = await zip.file('META-INF/container.xml').async('string');
+    const opfPath = (containerXml.match(/full-path="([^"]+)"/) || [])[1] || 'content.opf';
+    const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+    const parser = new DOMParser();
+    const opfDoc = parser.parseFromString(await zip.file(opfPath).async('string'), 'text/xml');
+    const title = opfDoc.querySelector('title')?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
+    const manifest = {};
+    opfDoc.querySelectorAll('manifest > item').forEach(i => manifest[i.getAttribute('id')] = i.getAttribute('href'));
+    const chapters = [];
+    for (const ref of opfDoc.querySelectorAll('spine > itemref')) {
+      const href = manifest[ref.getAttribute('idref')];
+      const entry = href && (zip.file(baseDir + href) || zip.file(href));
+      if (!entry) continue;
+      const htmlDoc = parser.parseFromString(await entry.async('string'), 'text/html');
+      const heading = htmlDoc.querySelector('h1,h2,h3,title')?.textContent?.trim() || `章節 ${chapters.length + 1}`;
+      const paras = Array.from(htmlDoc.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean);
+      if (paras.length) chapters.push({ title: heading, content: paras });
+    }
+    return { title, chapters: chapters.length ? chapters : [{ title: '正文', content: ['無法擷取 EPUB 段落。'] }] };
+  }
+
+  async function parsePptx(file) {
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const slideFiles = Object.keys(zip.files)
+      .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+      .sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10));
+    const parser = new DOMParser();
+    const chapters = [];
+    for (let i = 0; i < slideFiles.length; i++) {
+      const doc = parser.parseFromString(await zip.file(slideFiles[i]).async('string'), 'text/xml');
+      const texts = Array.from(doc.getElementsByTagNameNS('*', 't')).map(t => t.textContent.trim()).filter(Boolean);
+      chapters.push({ title: `第 ${i + 1} 張投影片`, content: texts });
+    }
+    return { title: file.name.replace(/\.pptx$/i, ''), chapters: chapters.length ? chapters : [{ title: '投影片', content: ['未找到投影片內容。'] }] };
+  }
+
+  document.getElementById('zone-menu').addEventListener('click', () => {
+    if (els.settings.classList.contains('show') || els.tocDrawer.classList.contains('show')) closeAllPanels();
+    else els.body.classList.toggle('menu-open');
+  });
+  document.getElementById('zone-next').addEventListener('click', nextPage);
+  document.getElementById('zone-prev').addEventListener('click', prevPage);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') nextPage();
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') prevPage();
+  });
+  window.addEventListener('resize', () => docType === 'pdf' ? renderPdfPage(state.chapterIndex + 1) : recalculatePages());
+
+  document.getElementById('btn-settings').addEventListener('click', () => { closeAllPanels(); els.settings.classList.add('show'); els.mask.classList.add('show'); });
+  document.getElementById('btn-toc').addEventListener('click', () => { closeAllPanels(); els.tocDrawer.classList.add('show'); els.mask.classList.add('show'); });
+  document.getElementById('btn-close-toc').addEventListener('click', closeAllPanels);
+  els.mask.addEventListener('click', closeAllPanels);
+  els.tocList.addEventListener('click', e => { if (e.target.tagName === 'LI') { renderChapter(parseInt(e.target.dataset.idx, 10)); closeAllPanels(); } });
+  document.getElementById('btn-prev-ch').addEventListener('click', () => renderChapter(state.chapterIndex - 1));
+  document.getElementById('btn-next-ch').addEventListener('click', () => renderChapter(state.chapterIndex + 1));
+  document.getElementById('btn-mode').addEventListener('click', () => { state.mode = state.mode === 'page' ? 'scroll' : 'page'; applyStyles(); });
+  els.slider.addEventListener('input', e => {
+    const total = docType === 'pdf' ? pdfTotalPages : bookData.chapters.length;
+    renderChapter(Math.min(total - 1, Math.floor((parseInt(e.target.value, 10) / 100) * total)));
+  });
+
+  document.querySelectorAll('[data-ui-mode]').forEach(b => b.addEventListener('click', () => { state.ui = b.dataset.uiMode; applyStyles(); }));
+  document.querySelectorAll('[data-pdf-q]').forEach(b => b.addEventListener('click', () => { state.pdfLowPower = b.dataset.pdfQ === 'low'; applyStyles(); }));
+  document.getElementById('font-inc').addEventListener('click', () => { if (state.fontSize < 32) { state.fontSize += 2; applyStyles(); } });
+  document.getElementById('font-dec').addEventListener('click', () => { if (state.fontSize > 14) { state.fontSize -= 2; applyStyles(); } });
+  document.querySelectorAll('[data-font]').forEach(b => b.addEventListener('click', () => { state.fontFamily = b.dataset.font; applyStyles(); }));
+  document.querySelectorAll('[data-lh]').forEach(b => b.addEventListener('click', () => { state.lineHeight = parseFloat(b.dataset.lh); applyStyles(); }));
+  document.querySelectorAll('.theme-dot').forEach(d => d.addEventListener('click', () => { state.theme = d.dataset.setTheme; applyStyles(); }));
+
+  document.getElementById('btn-import').addEventListener('click', () => document.getElementById('file-input').click());
+  document.getElementById('file-input').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase(); closeAllPanels();
+    try {
+      if (ext === 'ppt') return alert('舊式二進位 .ppt 請先另存為 .pptx 或 .pdf 後再匯入。');
+      if (ext === 'pdf') {
+        docType = 'pdf';
+        pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        pdfTotalPages = pdfDoc.numPages;
+        bookData.title = file.name.replace(/\.pdf$/i, '');
+        els.headerBook.textContent = bookData.title; els.topTitle.textContent = bookData.title;
+        return applyStyles();
+      }
+      pdfDoc = null;
+      if (ext === 'epub') { docType = 'text'; bookData = await parseEpub(file); }
+      else if (ext === 'pptx') { docType = 'pptx'; bookData = await parsePptx(file); }
+      else {
+        docType = 'text';
+        const lines = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const regex = /^(第[零一二三四五六七八九十百千0-9]+[章節回卷集]|Chapter\s+\d+)/i;
+        const chapters = []; let cur = { title: '序章 / 開始', content: [] };
+        lines.forEach(line => {
+          if (regex.test(line) && line.length < 40) { if (cur.content.length) chapters.push(cur); cur = { title: line, content: [] }; }
+          else cur.content.push(line);
+        });
+        if (cur.content.length) chapters.push(cur);
+        bookData = { title: file.name.replace(/\.txt$/i, ''), chapters: chapters.length ? chapters : [{ title: '正文', content: lines }] };
+      }
+      applyStyles(); renderChapter(0);
+    } catch (err) { alert(`匯入失敗：${err.message || err}`); }
+  });
+
+  applyStyles(); renderChapter(0);
+</script>
+</body>
+</html>
